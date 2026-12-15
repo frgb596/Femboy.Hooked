@@ -7,6 +7,23 @@
     local Camera, lp, gui_offset = Workspace.CurrentCamera, Players.LocalPlayer, GuiService:GetGuiInset().Y
     local mouse = lp:GetMouse()
 
+    -- Platform / input helpers (touch counts as a primary pointer everywhere)
+    local IsMobile = InputService.TouchEnabled and not InputService.KeyboardEnabled
+
+    local function IsPress(input)
+        local t = input.UserInputType
+        return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
+    end
+
+    local function IsMove(input)
+        local t = input.UserInputType
+        return t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch
+    end
+
+    local function Viewport()
+        return (Workspace.CurrentCamera or Camera).ViewportSize
+    end
+
     -- Data types
     local vec2, vec3, dim2, dim, rect, dim_offset = Vector2.new, Vector3.new, UDim2.new, UDim.new, Rect.new, UDim2.fromOffset
 
@@ -27,7 +44,11 @@
         Notifications = {Notifs = {}},
         OpenElement = {}; -- type: table or userdata
         EasingStyle = Enum.EasingStyle.Quint;
-        TweeningSpeed = 0.25
+        TweeningSpeed = 0.25;
+        IsMobile = IsMobile;
+        FadeMenu = false; -- true = old per-object fade on menu toggle (slow on big menus)
+        MinSize = vec2(300, 260);
+        Scrollers = {};
     }
     
     local themes = {
@@ -124,38 +145,43 @@
     local Notifications = Library.Notifications 
 
     local Fonts = {}; do
-        function RegisterFont(Name, Weight, Style, Asset)
-            if not isfile(Asset.Id) then
-                writefile(Asset.Id, Asset.Font)
+        local function RegisterFont(Name, Weight, Style, Asset)
+            local TtfPath = Library.Directory .. "/fonts/" .. Asset.Id
+            local FontPath = Library.Directory .. "/fonts/" .. Name .. ".font"
+
+            if not isfile(TtfPath) then
+                writefile(TtfPath, Asset.Font())
             end
 
-            if isfile(Name .. ".font") then
-                delfile(Name .. ".font")
-            end
-
-            local Data = {
+            -- the .font json holds a session asset id, so it is rewritten each run (cheap, local only)
+            writefile(FontPath, HttpService:JSONEncode({
                 name = Name,
                 faces = {
                     {
                         name = "Normal",
                         weight = Weight,
                         style = Style,
-                        assetId = getcustomasset(Asset.Id),
+                        assetId = getcustomasset(TtfPath),
                     },
                 },
-            }
+            }))
 
-            writefile(Name .. ".font", HttpService:JSONEncode(Data))
-
-            return getcustomasset(Name .. ".font");
+            return getcustomasset(FontPath)
         end
-        
-        local Verdana = RegisterFont("Verawdawdawdwaddana", 400, "Normal", {
-            Id = "Verdanawdawdwada.ttf",
-            Font = game:HttpGet("https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/fs-tahoma-8px.ttf"),
+
+        local ok, Tahoma = pcall(RegisterFont, "FemboyHooked-Tahoma", 400, "Normal", {
+            Id = "FemboyHooked-Tahoma8.ttf",
+            Font = function()
+                return game:HttpGet("https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/fs-tahoma-8px.ttf")
+            end,
         })
 
-        Library.Font = Font.new(Verdana, Enum.FontWeight.Regular, Enum.FontStyle.Normal);
+        if ok then
+            Library.Font = Font.new(Tahoma, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+        else
+            warn("[Library] font load failed, using fallback: " .. tostring(Tahoma))
+            Library.Font = Font.fromEnum(Enum.Font.Code)
+        end
     end
 --
 
@@ -196,7 +222,7 @@
 
             local Tween = Library:Tween(obj, { [prop] = vis and OldTransparency or 1 }, TweenInfo.new(speed or Library.TweeningSpeed, Library.EasingStyle, Enum.EasingDirection.InOut, 0, false, 0))
 
-            Library:Connection(Tween.Completed, function()
+            Tween.Completed:Once(function()
                 if not vis then
                     task.wait()
                     obj[prop] = OldTransparency
@@ -206,110 +232,148 @@
             return Tween
         end
 
+        function Library:LockScroll(bool)
+            for _, scroller in Library.Scrollers do
+                if scroller.Parent then
+                    scroller.ScrollingEnabled = not bool
+                end
+            end
+        end
+
+        function Library:FitSize(size)
+            local vp = Viewport()
+            local MaxW, MaxH = math.max(vp.X - 8, 120), math.max(vp.Y - 8, 120)
+            local MinW, MinH = math.min(Library.MinSize.X, MaxW), math.min(Library.MinSize.Y, MaxH)
+
+            return dim2(0, math.clamp(size.X.Offset, MinW, MaxW), 0, math.clamp(size.Y.Offset, MinH, MaxH))
+        end
+
         function Library:Resizify(Parent)
+            local Grip = IsMobile and 26 or 12
+
             local Resizing = Library:Create("TextButton", {
-                Position = dim2(1, -10, 1, -10);
+                Position = dim2(1, -Grip, 1, -Grip);
                 BorderColor3 = rgb(0, 0, 0);
-                Size = dim2(0, 10, 0, 10);
+                Size = dim2(0, Grip, 0, Grip);
                 BorderSizePixel = 0;
                 BackgroundColor3 = rgb(255, 255, 255);
                 Parent = Parent;
-                BackgroundTransparency = 1; 
+                BackgroundTransparency = 1;
+                ZIndex = 10;
                 Text = ""
             })
-        
-            local IsResizing = false 
-            local Size 
-            local InputLost 
-            local ParentSize = Parent.Size  
-            
+
+            for i = 1, 2 do -- small diagonal grip marks so the handle is findable
+                local Mark = Library:Create("Frame", {
+                    Parent = Resizing;
+                    AnchorPoint = vec2(0.5, 0.5);
+                    Position = dim2(1, -4 - (i - 1) * 4, 1, -4 - (i - 1) * 4);
+                    Size = dim2(0, 1, 0, 6 + (i - 1) * 4);
+                    Rotation = 45;
+                    BorderSizePixel = 0;
+                    BackgroundColor3 = themes.preset.text_color;
+                    BackgroundTransparency = 0.6;
+                }); Library:Themify(Mark, "text_color", "BackgroundColor3")
+            end
+
+            local IsResizing = false
+            local StartSize, StartPoint
+            local MinX, MinY = math.min(Parent.Size.X.Offset, Library.MinSize.X), math.min(Parent.Size.Y.Offset, Library.MinSize.Y)
+
             Resizing.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if IsPress(input) then
                     IsResizing = true
-                    InputLost = input.Position
-                    Size = Parent.Size
+                    StartPoint = vec2(input.Position.X, input.Position.Y)
+                    StartSize = vec2(Parent.Size.X.Offset, Parent.Size.Y.Offset)
+                    Library:LockScroll(true)
                 end
             end)
-        
-            Resizing.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+
+            Library:Connection(InputService.InputEnded, function(input)
+                if IsResizing and IsPress(input) then
                     IsResizing = false
+                    Library:LockScroll(false)
                 end
             end)
-        
-            Library:Connection(InputService.InputChanged, function(input, game_event) 
-                if IsResizing and input.UserInputType == Enum.UserInputType.MouseMovement then            
+
+            Library:Connection(InputService.InputChanged, function(input)
+                if IsResizing and IsMove(input) then
+                    local vp = Viewport()
+                    local Delta = vec2(input.Position.X, input.Position.Y) - StartPoint
+
                     Parent.Size = dim2(
-                        Size.X.Scale,
-                        math.clamp(Size.X.Offset + (input.Position.X - InputLost.X), ParentSize.X.Offset, Camera.ViewportSize.X), 
-                        Size.Y.Scale, 
-                        math.clamp(Size.Y.Offset + (input.Position.Y - InputLost.Y), ParentSize.Y.Offset, Camera.ViewportSize.Y)
+                        0, math.clamp(StartSize.X + Delta.X, MinX, math.max(MinX, vp.X - Parent.Position.X.Offset)),
+                        0, math.clamp(StartSize.Y + Delta.Y, MinY, math.max(MinY, vp.Y - Parent.Position.Y.Offset))
                     )
                 end
             end)
         end
-        
-        function Library:Hovering(Object)
-            if type(Object) == "table" then 
-                local Pass = false;
 
-                for _,obj in Object do 
-                    if Library:Hovering(obj) then 
-                        Pass = true
-                        return Pass
-                    end 
-                end 
-            else 
-                local y_cond = Object.AbsolutePosition.Y <= mouse.Y and mouse.Y <= Object.AbsolutePosition.Y + Object.AbsoluteSize.Y
-                local x_cond = Object.AbsolutePosition.X <= mouse.X and mouse.X <= Object.AbsolutePosition.X + Object.AbsoluteSize.X
-    
-                return (y_cond and x_cond)
-            end 
-        end  
+        -- Object (or list of objects) under a point. Pass input.Position when you have it (touch has no cursor).
+        function Library:Hovering(Object, Point)
+            if type(Object) == "table" then
+                for _, obj in Object do
+                    if Library:Hovering(obj, Point) then
+                        return true
+                    end
+                end
 
+                return false
+            end
+
+            local x = Point and Point.X or mouse.X
+            local y = Point and Point.Y or mouse.Y
+            local pos, size = Object.AbsolutePosition, Object.AbsoluteSize
+
+            return pos.Y <= y and y <= pos.Y + size.Y and pos.X <= x and x <= pos.X + size.X
+        end
+
+        -- Returns a function that reports whether the last press turned into a real drag (so taps can be told apart)
         function Library:Draggify(Parent)
-            local Dragging = false 
-            local IntialSize = Parent.Position
-            local InitialPosition 
+            local Dragging, Moved = false, false
+            local StartPoint, StartPosition
 
             Parent.InputBegan:Connect(function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    Dragging = true
-                    InitialPosition = Input.Position
-                    InitialSize = Parent.Position
+                if IsPress(Input) then
+                    Dragging, Moved = true, false
+                    StartPoint = vec2(Input.Position.X, Input.Position.Y)
+
+                    local Position = Parent.Position
+                    if Position.X.Scale ~= 0 or Position.Y.Scale ~= 0 then
+                        StartPosition = Parent.AbsolutePosition
+                    else
+                        StartPosition = vec2(Position.X.Offset, Position.Y.Offset)
+                    end
                 end
             end)
 
-            Parent.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            -- global end, so releasing outside the frame (fast drag) cannot leave it stuck to the cursor
+            Library:Connection(InputService.InputEnded, function(Input)
+                if Dragging and IsPress(Input) then
                     Dragging = false
                 end
             end)
 
-            Library:Connection(InputService.InputChanged, function(Input, game_event) 
-                if Dragging and Input.UserInputType == Enum.UserInputType.MouseMovement then
-                    local Horizontal = Camera.ViewportSize.X
-                    local Vertical = Camera.ViewportSize.Y
+            Library:Connection(InputService.InputChanged, function(Input)
+                if Dragging and IsMove(Input) then
+                    local vp = Viewport()
+                    local Delta = vec2(Input.Position.X, Input.Position.Y) - StartPoint
 
-                    local NewPosition = dim2(
-                        0,
-                        math.clamp(
-                            InitialSize.X.Offset + (Input.Position.X - InitialPosition.X),
-                            0,
-                            Horizontal - Parent.Size.X.Offset
-                        ),
-                        0,
-                        math.clamp(
-                            InitialSize.Y.Offset + (Input.Position.Y - InitialPosition.Y),
-                            0,
-                            Vertical - Parent.Size.Y.Offset
-                        )
+                    if Delta.Magnitude > 6 then
+                        Moved = true
+                    end
+
+                    Parent.Position = dim2(
+                        0, math.clamp(StartPosition.X + Delta.X, 0, math.max(0, vp.X - Parent.AbsoluteSize.X)),
+                        0, math.clamp(StartPosition.Y + Delta.Y, 0, math.max(0, vp.Y - Parent.AbsoluteSize.Y))
                     )
-
-                    Parent.Position = NewPosition
                 end
             end)
-        end 
+
+            return function()
+                return Moved
+            end
+        end
 
         function Library:Convert(str)
             local Values = {}
@@ -369,20 +433,15 @@
         local ConfigHolder;
         function Library:UpdateConfigList() 
             if not ConfigHolder then 
-                print("no exist :(")
                 return 
             end
             
             local List = {}
             
             for _,file in listfiles(Library.Directory .. "/configs") do
-                local Name = file:gsub(Library.Directory .. "/configs\\", ""):gsub(".cfg", ""):gsub(Library.Directory .. "\\configs\\", "")
+                local Name = (file:match("([^/\\]+)$") or file):gsub("%.cfg$", "")
                 List[#List + 1] = Name
             end
-
-            for _,v in List do 
-                print(_,v)
-            end 
 
             ConfigHolder.RefreshOptions(List)
         end
@@ -860,26 +919,31 @@
                             Parent = Items.Elements
                         });
 
-                        task.spawn(function()
-                            while true do 
-                                task.wait() 
-                                local Type = Flags[Cfg.Flag .. "_ANIMATION_TYPE"]
-                                local FlashSpeed = (100 - Flags[Cfg.Flag .. "_ANIMATION_SPEED"]) / 25
-                                if Type ~= "None" then 
-                                    local Speed = math.abs(math.sin(tick() * (Flags[Cfg.Flag .. "_ANIMATION_SPEED"] / 25)))
-                                    if Type == "Rainbow" then 
-                                        Cfg.Set(hsv(Speed, s, v), a)
-                                    elseif Type == "Fading" then 
-                                        local Color = Flags[Cfg.Flag .. "_PRIMARY_COLOR"].Color:Lerp(Flags[Cfg.Flag .. "_SECONDARY_COLOR"].Color, Speed)
-                                        Cfg.Set(Color, Library:Lerp(Flags[Cfg.Flag .. "_PRIMARY_COLOR"].Transparency, Flags[Cfg.Flag .. "_SECONDARY_COLOR"].Transparency, Speed))
-                                    elseif Type == "Flashing" then 
-                                        Cfg.Set(Flags[Cfg.Flag .. "_PRIMARY_COLOR"].Color, Flags[Cfg.Flag .. "_PRIMARY_COLOR"].Transparency)
-                                        task.wait(FlashSpeed)
-                                        Cfg.Set(Flags[Cfg.Flag .. "_SECONDARY_COLOR"].Color, Flags[Cfg.Flag .. "_SECONDARY_COLOR"].Transparency)
-                                        task.wait(FlashSpeed)
-                                    end 
-                                end 
-                            end 
+                        local FlashSecond, FlashClock = false, 0
+                        Library:Connection(RunService.Heartbeat, function()
+                            local Type = Flags[Cfg.Flag .. "_ANIMATION_TYPE"]
+                            local Rate = Flags[Cfg.Flag .. "_ANIMATION_SPEED"]
+
+                            if type(Rate) ~= "number" or Type == nil or Type == "None" then
+                                return
+                            end
+
+                            local Primary, Secondary = Flags[Cfg.Flag .. "_PRIMARY_COLOR"], Flags[Cfg.Flag .. "_SECONDARY_COLOR"]
+                            local Speed = math.abs(math.sin(tick() * (Rate / 25)))
+
+                            if Type == "Rainbow" then
+                                Cfg.Set(hsv(Speed, s, v), a)
+                            elseif Type == "Fading" and Primary and Secondary then
+                                Cfg.Set(Primary.Color:Lerp(Secondary.Color, Speed), Library:Lerp(Primary.Transparency, Secondary.Transparency, Speed))
+                            elseif Type == "Flashing" and Primary and Secondary then
+                                if os.clock() - FlashClock >= (100 - Rate) / 25 then
+                                    FlashClock = os.clock()
+                                    FlashSecond = not FlashSecond
+
+                                    local Picked = FlashSecond and Secondary or Primary
+                                    Cfg.Set(Picked.Color, Picked.Transparency)
+                                end
+                            end
                         end)
                     end
                 -- 
@@ -1084,7 +1148,7 @@
                 Index:Slider({Name = "Speed", Min = 0, Max = 100, Interval = 1, Suffix = "%", Flag = Cfg.Flag .. "_ANIMATION_SPEED"})
                 
                 Library:Connection(InputService.InputBegan, function(input, game_event) 
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    if IsPress(input) then
                         if Items.Colorpicker.Visible and not Library:Hovering({
                                 Items.ColorpickerObject, 
                                 Items.Dropdown.Items.DropdownElements, 
@@ -1092,7 +1156,7 @@
                                 Items.Colorpicker,
                                 Items.Primary.Items.Colorpicker,
                                 Items.Secondary.Items.Colorpicker
-                            }) then
+                            }, input.Position) then
                             Items.Dropdown.SetVisible(false)
                             Items.Dropdown.Open = false
                             
@@ -1111,8 +1175,8 @@
                 local Pickers = {Items.Primary, Items.Secondary}
                 for _,picker in Pickers do
                     Library:Connection(InputService.InputBegan, function(input, game_event)
-                        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                            if picker.Items.Colorpicker.Visible and not Library:Hovering({picker.Items.ColorpickerObject, picker.Items.Colorpicker}) then
+                        if IsPress(input) then
+                            if picker.Items.Colorpicker.Visible and not Library:Hovering({picker.Items.ColorpickerObject, picker.Items.Colorpicker}, input.Position) then
                                 picker.SetVisible(false)
                                 picker.Open = false
                             end 
@@ -1167,9 +1231,8 @@
                 Cfg.Callback(Color, a)
             end
 
-            function Cfg.UpdateColor() 
-                local Mouse = InputService:GetMouseLocation()
-                local offset = vec2(Mouse.X, Mouse.Y - gui_offset) 
+            function Cfg.UpdateColor(input)
+                local offset = vec2(input.Position.X, input.Position.Y)
                 
                 if DraggingSat then	
                     s = math.clamp((offset - Items.Sat.AbsolutePosition).X / Items.Sat.AbsoluteSize.X, 0, 1)
@@ -1188,30 +1251,43 @@
                 Cfg.SetVisible(Cfg.Open)            
             end)
 
-            InputService.InputChanged:Connect(function(input)
-                if (DraggingSat or DraggingHue or DraggingAlpha) and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    Cfg.UpdateColor() 
+            Library:Connection(InputService.InputChanged, function(input)
+                if (DraggingSat or DraggingHue or DraggingAlpha) and IsMove(input) then
+                    Cfg.UpdateColor(input) 
                 end
             end)
 
             Library:Connection(InputService.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if IsPress(input) then
                     DraggingSat = false
                     DraggingHue = false
                     DraggingAlpha = false
+                    Library:LockScroll(false)
                 end
             end)    
 
-            Items.AlphaSlider.MouseButton1Down:Connect(function()
-                DraggingAlpha = true 
+            Items.AlphaSlider.InputBegan:Connect(function(input)
+                if IsPress(input) then
+                    DraggingAlpha = true
+                    Library:LockScroll(true)
+                    Cfg.UpdateColor(input)
+                end
             end)
             
-            Items.HueSlider.MouseButton1Down:Connect(function()
-                DraggingHue = true 
+            Items.HueSlider.InputBegan:Connect(function(input)
+                if IsPress(input) then
+                    DraggingHue = true
+                    Library:LockScroll(true)
+                    Cfg.UpdateColor(input)
+                end
             end)
             
-            Items.Sat.MouseButton1Down:Connect(function()
-                DraggingSat = true  
+            Items.Sat.InputBegan:Connect(function(input)
+                if IsPress(input) then
+                    DraggingSat = true
+                    Library:LockScroll(true)
+                    Cfg.UpdateColor(input)
+                end
             end)
 
             Items.RGBInput.FocusLost:Connect(function()
@@ -1340,14 +1416,18 @@
         function Library:Create(instance, options)
             local ins = Instance.new(instance) 
 
+            if instance == "TextButton" then -- defaults first so options can still override them
+                ins.AutoButtonColor = false
+                ins.Text = ""
+            end
+
             for prop, value in options do
                 ins[prop] = value
             end
 
-            if ins == "TextButton" then 
-                ins["AutoButtonColor"] = false 
-                ins["Text"] = ""
-            end 
+            if instance == "ScrollingFrame" then
+                table.insert(Library.Scrollers, ins)
+            end
             
             return ins 
         end
@@ -1373,8 +1453,8 @@
     -- Library element functions
         function Library:Window(properties)
             local Cfg = {
-                Name = properties.Name or "nebula";
-                Size = properties.Size or dim2(0, 455, 0, 605);
+                Name = properties.Name or properties.name or "nebula";
+                Size = Library:FitSize(properties.Size or dim2(0, 455, 0, 560));
                 TabInfo;
                 Items = {};
             }
@@ -1514,7 +1594,7 @@
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                     }); Library:SaveGradient(gradient, "Deselected");
                     
-                    Items.Buttons = Library:Create( "Frame" , {
+                    Items.Buttons = Library:Create( IsMobile and "ScrollingFrame" or "Frame" , {
                         Parent = Items.TabButtons;
                         BackgroundTransparency = 1;
                         Name = "\0";
@@ -1523,6 +1603,12 @@
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
+                    if IsMobile then 
+                        Items.Buttons.ScrollingDirection = Enum.ScrollingDirection.X
+                        Items.Buttons.AutomaticCanvasSize = Enum.AutomaticSize.X
+                        Items.Buttons.CanvasSize = dim2(0, 0, 0, 0)
+                        Items.Buttons.ScrollBarThickness = 0
+                    end
                     
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Buttons;
@@ -1938,17 +2024,82 @@
             do -- Other
                 Library:Draggify(Items.Window)
                 Library:Resizify(Items.Window)
+
+                -- on-screen menu button (the Menu Bind keybind cannot be pressed on a phone)
+                local ButtonSize = IsMobile and 40 or 32
+                Items.MenuButton = Library:Create( "TextButton" , {
+                    Parent = Library.Items;
+                    Name = "\0";
+                    FontFace = Library.Font;
+                    Text = "UI";
+                    TextSize = 12;
+                    TextColor3 = themes.preset.text_color;
+                    BackgroundColor3 = themes.preset.background;
+                    BorderSizePixel = 0;
+                    Size = dim2(0, ButtonSize, 0, ButtonSize);
+                    Position = dim2(0, 10, 0.5, -ButtonSize / 2);
+                    Visible = IsMobile;
+                    ZIndex = 20;
+                }); Library:Themify(Items.MenuButton, "background", "BackgroundColor3"); Library:Themify(Items.MenuButton, "text_color", "TextColor3")
+
+                local MenuButtonStroke = Library:Create( "UIStroke" , {
+                    Parent = Items.MenuButton;
+                    Color = themes.preset.accent;
+                    LineJoinMode = Enum.LineJoinMode.Miter;
+                }); Library:Themify(MenuButtonStroke, "accent", "Color")
+
+                local ButtonMoved = Library:Draggify(Items.MenuButton)
+                Library:Connection(Items.MenuButton.Activated, function()
+                    if not ButtonMoved() then
+                        Cfg.ToggleMenu()
+                    end
+                end)
+
+                -- keep the window on screen when the viewport changes (rotation, resize, split screen)
+                local function Refit()
+                    local vp = Viewport()
+                    local Size = Library:FitSize(Items.Window.Size)
+
+                    Items.Window.Size = Size
+                    Items.Window.Position = dim2(
+                        0, math.clamp(Items.Window.Position.X.Offset, 0, math.max(0, vp.X - Size.X.Offset)),
+                        0, math.clamp(Items.Window.Position.Y.Offset, 0, math.max(0, vp.Y - Size.Y.Offset))
+                    )
+                end
+
+                Library:Connection((Workspace.CurrentCamera or Camera):GetPropertyChangedSignal("ViewportSize"), Refit)
             end
 
+            Cfg.IsOpen = true
+
+            -- ToggleMenu(true/false) sets it, ToggleMenu() flips it
             function Cfg.ToggleMenu(bool) 
+                if bool == nil then 
+                    bool = not Cfg.IsOpen 
+                end 
+
+                if not Library.FadeMenu then -- default: instant, no per-object work
+                    if not bool then 
+                        Library:CloseElement()
+                    end 
+
+                    Cfg.IsOpen = bool
+                    Items.Window.Visible = bool
+
+                    return 
+                end 
+
                 if Cfg.Tweening then 
                     return 
                 end 
 
                 Cfg.Tweening = true 
+                Cfg.IsOpen = bool
 
                 if bool then 
                     Items.Window.Visible = true
+                else 
+                    Library:CloseElement()
                 end
 
                 local Children = Items.Window:GetDescendants()
@@ -1971,11 +2122,21 @@
                     end
                 end
 
-                Library:Connection(Tween.Completed, function()
+                local function Finish()
                     Cfg.Tweening = false
                     Items.Window.Visible = bool
-                end)
+                end
+
+                if Tween then 
+                    Tween.Completed:Once(Finish)
+                else 
+                    Finish()
+                end
             end 
+
+            function Cfg.ToggleMenuButton(bool)
+                Items.MenuButton.Visible = bool
+            end
 
             function Cfg.ChangeTitle(text)
                 Items.UITitle.Text = text
@@ -1996,7 +2157,6 @@
 
             function Cfg.ToggleKeybindList(bool)
                 Items.Keybind_List.Visible = bool
-                print(bool)
             end
             
             return setmetatable(Cfg, Library)
@@ -3103,7 +3263,6 @@
                 end)
     
                 if not Cfg.TabInfo then
-                    print("new tab")
                     SubItems.Fill.Size = dim2(1, -2, 0, 1);
                     SubItems.TextPadding.PaddingRight = dim(0, 8);
                     Data.OpenTab()
@@ -3696,8 +3855,12 @@
                 Cfg.Callback(Flags[Cfg.Flag])
             end
             
-            Items.Outline.MouseButton1Down:Connect(function()
-                Cfg.Dragging = true 
+            Items.Outline.InputBegan:Connect(function(input)
+                if IsPress(input) then
+                    Cfg.Dragging = true
+                    Library:LockScroll(true)
+                    Cfg.Drag(input)
+                end
             end)
 
             Items.Minus.MouseButton1Down:Connect(function()
@@ -3712,17 +3875,22 @@
                 Cfg.Set(Cfg.Value)
             end)
 
+            function Cfg.Drag(input)
+                local Fraction = math.clamp((input.Position.X - Items.Outline.AbsolutePosition.X) / Items.Outline.AbsoluteSize.X, 0, 1)
+
+                Cfg.Set(((Cfg.Max - Cfg.Min) * Fraction) + Cfg.Min)
+            end
+
             Library:Connection(InputService.InputChanged, function(input)
-                if Cfg.Dragging and input.UserInputType == Enum.UserInputType.MouseMovement then 
-                    local Size = (input.Position.X - Items.Outline.AbsolutePosition.X) / Items.Outline.AbsoluteSize.X
-                    local Value = ((Cfg.Max - Cfg.Min) * Size) + Cfg.Min
-                    Cfg.Set(Value)
+                if Cfg.Dragging and IsMove(input) then
+                    Cfg.Drag(input)
                 end
             end)
 
             Library:Connection(InputService.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if IsPress(input) and Cfg.Dragging then
                     Cfg.Dragging = false
+                    Library:LockScroll(false)
                 end 
             end)
 
@@ -4069,9 +4237,8 @@
             end)
 
             Library:Connection(InputService.InputBegan, function(input, game_event)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    print("clicked")
-                    if (Items.DropdownElements.Visible) and not Library:Hovering({Items.DropdownElements, Items.Dropdown}) then
+                if IsPress(input) then
+                    if (Items.DropdownElements.Visible) and not Library:Hovering({Items.DropdownElements, Items.Dropdown}, input.Position) then
                         Cfg.SetVisible(false)
                         Cfg.Open = false
                     end 
@@ -4601,10 +4768,17 @@
             end
 
             Items.KeybindOutline.MouseButton1Down:Connect(function()
+                if IsMobile then -- no physical key to bind: tap opens the mode menu
+                    Cfg.Open = not Cfg.Open
+                    Cfg.SetVisible(Cfg.Open)
+                    return
+                end
+                
                 task.wait()
                 Items.Key.Text = "..."	
 
                 Cfg.Binding = Library:Connection(InputService.InputBegan, function(keycode, game_event)  
+                    if keycode.UserInputType == Enum.UserInputType.Touch then return end -- a touch is not a bindable key
                     Cfg.Set(keycode.KeyCode ~= Enum.KeyCode.Unknown and keycode.KeyCode or keycode.UserInputType)
                     
                     Cfg.Binding:Disconnect() 
@@ -4619,8 +4793,8 @@
             end)
 
             Library:Connection(InputService.InputBegan, function(input, game_event) 
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    if (Items.Dropdown.Items.DropdownElements.Visible and Items.ModeHolder.Visible) and not (Library:Hovering(Items.Dropdown.Items.DropdownElements) or Library:Hovering(Items.ModeHolder)) then 
+                if IsPress(input) then
+                    if (Items.Dropdown.Items.DropdownElements.Visible and Items.ModeHolder.Visible) and not Library:Hovering({Items.Dropdown.Items.DropdownElements, Items.ModeHolder}, input.Position) then 
                         Items.Dropdown.SetVisible(false)
                         Items.Dropdown.Visible = false
 
@@ -4802,6 +4976,10 @@
             Section:Toggle({Name = "Watermark", Flag = "Watermark", Callback = window.ToggleWatermark})
             Section:Toggle({Name = "Keybind List", Flag = "KeybindList", Callback = window.ToggleKeybindList})
             Section:Toggle({Name = "Toggle Status", Flag = "Status", Callback = window.ToggleStatus})
+            if not IsMobile then -- on a phone the button is always shown, hiding it would lock you out
+                Section:Toggle({Name = "Menu Button", Flag = "MenuButton", Callback = window.ToggleMenuButton})
+            end
+            Section:Toggle({Name = "Menu Fade", Flag = "MenuFade", Callback = function(bool) Library.FadeMenu = bool end})
             Section:Textbox({Name = "Custom Menu Name", Callback = window.ChangeTitle, Default = window.Name, Placeholder = "Title name here..."})
             Section:Textbox({Name = "Custom Watermark Name", Callback = window.ChangeWatermarkTitle, Default = window.Name .. ".lua", Placeholder = "Title name here..."})
             Section:Dropdown({Name = "Tweening Style", Options = {"Linear", "Sine", "Back", "Quad", "Quart", "Quint", "Bounce", "Elastic", "Exponential", "Circular", "Cubic"}, Flag = "LibraryEasingStyle", Default = "Quint", Callback = function(Option)
@@ -4998,8 +5176,6 @@
 
             Library:Tween(Items.Outline, {AnchorPoint = vec2(0, 0)})
             Library:Tween(Items.AccentLine, {Size = dim2(0, -2, 0, 1)}, TweenInfo.new(Cfg.Lifetime, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut, 0, false, 0))
-
-            print(Items.AccentLine.BackgroundTransparency)
             task.spawn(function()
                 task.wait(Cfg.Lifetime)
                 Notifications.Notifs[index] = nil
