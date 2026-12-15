@@ -1,8 +1,3 @@
--- Probably my newest code up to date thats available publicly. 
--- Made around march - april 2025
-
--- Variables 
-    -- Services
     local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenService, SoundService, Workspace, Players = game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("GuiService"), game:GetService("RunService"), game:GetService("Stats"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("SoundService"), game:GetService("Workspace"), game:GetService("Players")
     local Camera, lp, gui_offset = Workspace.CurrentCamera, Players.LocalPlayer, GuiService:GetGuiInset().Y
     local mouse = lp:GetMouse()
@@ -32,6 +27,13 @@
 -- 
 
 -- Library init
+    do -- unload a previous instance so re-executing does not stack UIs and connections
+        local Previous = getgenv().Library
+        if type(Previous) == "table" and type(Previous.Unload) == "function" then
+            pcall(Previous.Unload, Previous)
+        end
+    end
+
     getgenv().Library = {
         Directory = "Bbot v3",
         Folders = {
@@ -117,7 +119,7 @@
         [Enum.KeyCode.RightBracket] = "]",
         [Enum.KeyCode.RightParenthesis] = ")",
         [Enum.KeyCode.LeftParenthesis] = "(",
-        [Enum.KeyCode.Semicolon] = ",",
+        [Enum.KeyCode.Semicolon] = ";",
         [Enum.KeyCode.Quote] = "'",
         [Enum.KeyCode.BackSlash] = "\\",
         [Enum.KeyCode.Comma] = ",",
@@ -125,7 +127,6 @@
         [Enum.KeyCode.Slash] = "/",
         [Enum.KeyCode.Asterisk] = "*",
         [Enum.KeyCode.Plus] = "+",
-        [Enum.KeyCode.Period] = ".",
         [Enum.KeyCode.Backquote] = "`",
         [Enum.UserInputType.MouseButton1] = "MB1",
         [Enum.UserInputType.MouseButton2] = "MB2",
@@ -136,8 +137,12 @@
         
     Library.__index = Library
 
+    if not isfolder or not isfolder(Library.Directory) then
+        pcall(makefolder, Library.Directory)
+    end
+
     for _,path in Library.Folders do 
-        makefolder(Library.Directory .. path)
+        pcall(makefolder, Library.Directory .. path)
     end
 
     local Flags = Library.Flags 
@@ -212,20 +217,52 @@
             return tween
         end
 
+        local FadeState = setmetatable({}, {__mode = "k"}) -- obj -> {[prop] = {Rest = number, Tween = Tween}}
+
         function Library:Fade(obj, prop, vis, speed)
             if not (obj and prop) then
                 return
             end
 
-            local OldTransparency = obj[prop]
-            obj[prop] = vis and 1 or OldTransparency
+            local PerObj = FadeState[obj]
+            if not PerObj then
+                PerObj = {}
+                FadeState[obj] = PerObj
+            end
 
-            local Tween = Library:Tween(obj, { [prop] = vis and OldTransparency or 1 }, TweenInfo.new(speed or Library.TweeningSpeed, Library.EasingStyle, Enum.EasingDirection.InOut, 0, false, 0))
+            local State = PerObj[prop]
+            if State then
+                -- a fade is already running: cancel it and reuse the transparency recorded before it started
+                if State.Tween then
+                    State.Tween:Cancel()
+                end
+            else
+                State = {Rest = obj[prop]}
+                PerObj[prop] = State
+            end
 
-            Tween.Completed:Once(function()
+            local Rest = State.Rest
+            obj[prop] = vis and 1 or obj[prop]
+
+            local Tween = Library:Tween(obj, { [prop] = vis and Rest or 1 }, TweenInfo.new(speed or Library.TweeningSpeed, Library.EasingStyle, Enum.EasingDirection.InOut, 0, false, 0))
+            State.Tween = Tween
+
+            Tween.Completed:Once(function(PlaybackState)
+                if PlaybackState ~= Enum.PlaybackState.Completed or State.Tween ~= Tween then
+                    return -- cancelled or superseded by a newer fade
+                end
+
+                State.Tween = nil
+
                 if not vis then
                     task.wait()
-                    obj[prop] = OldTransparency
+                    if State.Tween == nil then
+                        obj[prop] = Rest
+                    end
+                end
+
+                if State.Tween == nil then
+                    PerObj[prop] = nil
                 end
             end)
 
@@ -396,16 +433,26 @@
         end
 
         function Library:ConvertEnum(enum)
+            if type(enum) ~= "string" then
+                return nil
+            end
+
             local EnumParts = {}
             
             for part in string.gmatch(enum, "[%w_]+") do
-                insert(EnumParts, part)
+                table.insert(EnumParts, part)
             end
         
             local EnumTable = Enum
 
             for i = 2, #EnumParts do
-                local EnumItem = EnumTable[EnumParts[i]]
+                local ok, EnumItem = pcall(function()
+                    return EnumTable[EnumParts[i]]
+                end)
+
+                if not ok or EnumItem == nil then
+                    return nil
+                end
         
                 EnumTable = EnumItem
             end
@@ -1314,8 +1361,8 @@
             local Config = {}
             
             for Idx, Value in Flags do
-                if type(Value) == "table" and Value.key then
-                    Config[Idx] = {active = Value.Active, mode = Value.Mode, key = tostring(Value.Key)}
+                if type(Value) == "table" and Value.mode ~= nil then
+                    Config[Idx] = {active = Value.active, mode = Value.mode, key = Value.key ~= nil and tostring(Value.key) or "NONE"}
                 elseif type(Value) == "table" and Value["Transparency"] and Value["Color"] then
                     Config[Idx] = {Transparency = Value["Transparency"], Color = Value["Color"]:ToHex()}
                 else
@@ -1327,10 +1374,14 @@
         end
 
         function Library:LoadConfig(JSON) 
-            local Config = HttpService:JSONDecode(JSON)
+            local ok, Config = pcall(HttpService.JSONDecode, HttpService, JSON)
+
+            if not ok or type(Config) ~= "table" then
+                return false
+            end
             
             for Idx, Value in Config do                
-                if Idx == "config_name_list" then 
+                if Idx == "config_Name_list" or Idx == "config_name_list" then 
                     continue 
                 end
 
@@ -1338,14 +1389,14 @@
 
                 if Function then 
                     if type(Value) == "table" and Value["Transparency"] and Value["Color"] then
-                        Function(hex(Value["Color"]), Value["Transparency"])
-                    elseif type(Value) == "table" and Value["Active"] then 
-                        Function(Value)
+                        pcall(Function, hex(Value["Color"]), Value["Transparency"])
                     else
-                        Function(Value)
+                        pcall(Function, Value)
                     end
                 end 
             end 
+
+            return true
         end 
         
         function Library:Round(num, float) 
@@ -1374,8 +1425,12 @@
 
         function Library:RefreshTheme(theme, color)
             for property,instances in themes.utility[theme] do 
-                for _,object in instances do
-                    if object[property] == themes.preset[theme] then 
+                for index = #instances, 1, -1 do
+                    local object = instances[index]
+
+                    if typeof(object) == "Instance" and object.Parent == nil and not object:IsDescendantOf(game) then
+                        table.remove(instances, index) -- destroyed, stop tracking it
+                    elseif object[property] == themes.preset[theme] then 
                         object[property] = color 
                     end
                 end 
@@ -1442,11 +1497,21 @@
             end
             
             for _,connection in Library.Connections do 
-                connection:Disconnect() 
-                connection = nil 
+                pcall(function() connection:Disconnect() end)
             end
 
-            getgenv().Library = nil 
+            table.clear(Library.Connections)
+            table.clear(Library.Scrollers)
+            table.clear(Library.OpenElement)
+
+            for _, notif in Notifications.Notifs do
+                pcall(function() notif:Destroy() end)
+            end
+            table.clear(Notifications.Notifs)
+
+            if getgenv().Library == Library then
+                getgenv().Library = nil 
+            end
         end
     --
     
@@ -4493,19 +4558,18 @@
                 Mode = properties.Mode or "Toggle";
                 Active = properties.Default or false; 
                 
-                Show = properties.ShowInList or true;
+                Show = properties.ShowInList ~= false;
 
                 Open = false;
-                Binding;
                 Ignore = false;
 
                 Items = {}
             }
 
             Flags[Cfg.Flag] = {
-                Mode = Cfg.Mode,
-                Key = Cfg.Key, 
-                Active = Cfg.Active
+                mode = Cfg.Mode,
+                key = Cfg.Key, 
+                active = Cfg.Active
             }
 
             local Items = Cfg.Items; do 
@@ -4699,7 +4763,7 @@
                     Cfg.Set(false)
                 end
 
-                Flags[Cfg.Flag].Mode = mode
+                Flags[Cfg.Flag].mode = mode
             end
 
             function Cfg.Set(input)
@@ -4721,14 +4785,27 @@
                     Cfg.Mode = input
                     Cfg.SetMode(Cfg.Mode) 
                 elseif type(input) == "table" then
-                    input.Key = type(input.Key) == "string" and input.Key ~= "NONE" and Library:ConvertEnum(input.key) or input.Key
-                    input.Key = input.Key == Enum.KeyCode.Escape and "NONE" or input.Key
+                    local key    = input.key or input.Key
+                    local mode   = input.mode or input.Mode
+                    local active = input.active
 
-                    Cfg.Key = input.Key or "NONE"
-                    Cfg.Mode = input.Mode or "Toggle"
+                    if active == nil then
+                        active = input.Active
+                    end
 
-                    if input.Active then
-                        Cfg.Active = input.Active
+                    if type(key) == "string" and key ~= "NONE" then
+                        key = Library:ConvertEnum(key)
+                    end
+
+                    if key == Enum.KeyCode.Escape then
+                        key = "NONE"
+                    end
+
+                    Cfg.Key = key or "NONE"
+                    Cfg.Mode = mode or "Toggle"
+
+                    if active ~= nil then
+                        Cfg.Active = active
                     end
 
                     Cfg.SetMode(Cfg.Mode) 
@@ -4943,22 +5020,70 @@
                 ConfigText = text
             end})
             window.Tweening = false
+            local function ConfigPath()
+                if type(ConfigText) ~= "string" then
+                    return nil
+                end
+
+                local Name = ConfigText:gsub("[^%w _%-]", "")
+
+                if Name == "" then
+                    return nil
+                end
+
+                return Library.Directory .. "/configs/" .. Name .. ".cfg"
+            end
+
             Section:Button({Name = "Save", Callback = function() 
-                writefile(Library.Directory .. "/configs/" .. ConfigText .. ".cfg", Library:GetConfig())
+                local Path = ConfigPath()
+
+                if not Path then
+                    Notifications:Create({Name = "Enter a config name first"})
+                    return
+                end
+
+                writefile(Path, Library:GetConfig())
                 Library:UpdateConfigList()
-                Notifications:Create({Name = "Saved Config (" ..  Library.Directory .. "/configs/" .. ConfigText .. ".cfg" .. ")"}) 
+                Notifications:Create({Name = "Saved Config (" .. Path .. ")"}) 
             end})
 
             Section:Button({Name = "Load", Callback = function() 
-                Library:LoadConfig(readfile(Library.Directory .. "/configs/" .. ConfigText .. ".cfg"))  
-                Library:UpdateConfigList() 
-                Notifications:Create({Name = "Loaded Config (" ..  Library.Directory .. "/configs/" .. ConfigText .. ".cfg" .. ")"}) 
+                local Path = ConfigPath()
+
+                if not Path then
+                    Notifications:Create({Name = "Enter a config name first"})
+                    return
+                end
+
+                if not isfile(Path) then
+                    Notifications:Create({Name = "Config not found (" .. Path .. ")"})
+                    return
+                end
+
+                if Library:LoadConfig(readfile(Path)) then
+                    Library:UpdateConfigList() 
+                    Notifications:Create({Name = "Loaded Config (" .. Path .. ")"}) 
+                else
+                    Notifications:Create({Name = "Config is corrupt (" .. Path .. ")"}) 
+                end
             end})
 
             Section:Button({Name = "Delete", Callback = function() 
-                delfile(Library.Directory .. "/configs/" .. ConfigText .. ".cfg")  
-                Library:UpdateConfigList() 
-                Notifications:Create({Name = "Deleted Config (" ..  Library.Directory .. "/configs/" .. ConfigText .. ".cfg" .. ")"}) 
+                local Path = ConfigPath()
+
+                if not Path then
+                    Notifications:Create({Name = "Enter a config name first"})
+                    return
+                end
+
+                if not isfile(Path) then
+                    Notifications:Create({Name = "Config not found (" .. Path .. ")"})
+                    return
+                end
+
+                delfile(Path)
+                Library:UpdateConfigList()
+                Notifications:Create({Name = "Deleted Config (" .. Path .. ")"}) 
             end})
 
             window.Tweening = true
@@ -5033,7 +5158,7 @@
                 Library:RefreshTheme("text_outline", color) 
             end, Color = themes.preset.text_outline})
             
-            Section:Label({Name = "Background"}):Colorpicker({Flag = "Background", Callback = function(color, alpha) 
+            Section:Label({Name = "Tab Background"}):Colorpicker({Flag = "Tab Background", Callback = function(color, alpha) 
                 Library:RefreshTheme("tab_background", color) 
             end, Color = themes.preset.tab_background})
             
