@@ -1,4 +1,4 @@
-    local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenService, SoundService, Workspace, Players = game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("GuiService"), game:GetService("RunService"), game:GetService("Stats"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("SoundService"), game:GetService("Workspace"), game:GetService("Players")
+local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenService, SoundService, Workspace, Players = game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("GuiService"), game:GetService("RunService"), game:GetService("Stats"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("SoundService"), game:GetService("Workspace"), game:GetService("Players")
     local Camera, lp, gui_offset = Workspace.CurrentCamera, Players.LocalPlayer, GuiService:GetGuiInset().Y
     local mouse = lp:GetMouse()
 
@@ -63,6 +63,7 @@
             text_color = rgb(239, 239, 239);
             text_outline = rgb(0, 0, 0);
             tab_background = rgb(26, 26, 26);
+            glow = rgb(150, 70, 160);
         },
         utility = {},
         gradients = {
@@ -366,11 +367,13 @@
         end
 
         -- Returns a function that reports whether the last press turned into a real drag (so taps can be told apart)
-        function Library:Draggify(Parent)
+        function Library:Draggify(Handle, Target, TopInset)
+            local Parent = Target or Handle
+            TopInset = TopInset or 0
             local Dragging, Moved = false, false
             local StartPoint, StartPosition
 
-            Parent.InputBegan:Connect(function(Input)
+            Handle.InputBegan:Connect(function(Input)
                 if IsPress(Input) then
                     Dragging, Moved = true, false
                     StartPoint = vec2(Input.Position.X, Input.Position.Y)
@@ -402,7 +405,7 @@
 
                     Parent.Position = dim2(
                         0, math.clamp(StartPosition.X + Delta.X, 0, math.max(0, vp.X - Parent.AbsoluteSize.X)),
-                        0, math.clamp(StartPosition.Y + Delta.Y, 0, math.max(0, vp.Y - Parent.AbsoluteSize.Y))
+                        0, math.clamp(StartPosition.Y + Delta.Y, TopInset, math.max(TopInset, vp.Y - Parent.AbsoluteSize.Y))
                     )
                 end
             end)
@@ -1516,10 +1519,182 @@
     --
     
     -- Library element functions
+        function Library:Glow(Parent)
+            for i = 1, 8 do
+                local Ring = Library:Create("Frame", {
+                    Parent = Parent;
+                    Name = "\0";
+                    BackgroundTransparency = 1;
+                    BorderSizePixel = 0;
+                    Position = dim2(0, -i, 0, -i);
+                    Size = dim2(1, i * 2, 1, i * 2);
+                })
+                local Stroke = Library:Create("UIStroke", {
+                    Parent = Ring;
+                    Color = themes.preset.glow;
+                    Thickness = 1;
+                    Transparency = 0.45 + i * 0.065;
+                }); Library:Themify(Stroke, "glow", "Color")
+            end
+        end
+
+        function Library:Text(Parent, Text, Options)
+            local Label = Library:Create("TextLabel", {
+                Parent = Parent;
+                Name = "\0";
+                FontFace = Library.Font;
+                Text = Text;
+                RichText = true;
+                TextSize = 12;
+                TextColor3 = themes.preset.text_color;
+                BackgroundTransparency = 1;
+                BorderSizePixel = 0;
+                AutomaticSize = Enum.AutomaticSize.XY;
+            })
+            for prop, value in Options or {} do
+                Label[prop] = value
+            end
+            Library:Create("UIStroke", {Parent = Label; LineJoinMode = Enum.LineJoinMode.Miter})
+            return Label
+        end
+
+        function Library:PreviewPanel(Window)
+            local Panel = {Player = nil; Items = {}}
+            local Items = Panel.Items
+
+            Items.Panel = Library:Create("Frame", {
+                Parent = Window;
+                Name = "\0";
+                Position = dim2(1, 8, 0, -1);
+                Size = dim2(0, 230, 0, 230);
+                BorderSizePixel = 0;
+                BackgroundColor3 = themes.preset.background;
+            }); Library:Themify(Items.Panel, "background", "BackgroundColor3")
+            Library:Glow(Items.Panel)
+
+            Items.Distance = Library:Text(Items.Panel, "", {AnchorPoint = vec2(0.5, 0); Position = dim2(0, 90, 0, 7)})
+
+            Items.View = Library:Create("ViewportFrame", {
+                Parent = Items.Panel;
+                Name = "\0";
+                Position = dim2(0, 15, 0, 26);
+                Size = dim2(0, 150, 0, 177);
+                BorderColor3 = themes.preset.inline;
+                BackgroundColor3 = themes.preset.tab_background;
+                Ambient = rgb(200, 200, 200);
+                LightColor = rgb(255, 255, 255);
+            }); Library:Themify(Items.View, "tab_background", "BackgroundColor3")
+
+            local World = Library:Create("WorldModel", {Parent = Items.View})
+            local ViewCamera = Library:Create("Camera", {Parent = Items.View; FieldOfView = 30})
+            Items.View.CurrentCamera = ViewCamera
+
+            local Bar = Library:Create("Frame", {
+                Parent = Items.Panel;
+                Name = "\0";
+                Position = dim2(0, 171, 0, 26);
+                Size = dim2(0, 1, 0, 175);
+                BorderSizePixel = 0;
+                BackgroundColor3 = rgb(255, 255, 255);
+            })
+            Library:Create("UIGradient", {
+                Parent = Bar;
+                Rotation = 90;
+                Color = rgbseq{rgbkey(0, rgb(60, 255, 0)), rgbkey(0.5, rgb(255, 220, 0)), rgbkey(1, rgb(255, 30, 0))};
+            })
+
+            Items.Health = Library:Text(Items.Panel, "", {AnchorPoint = vec2(0, 0.5); Position = dim2(0, 178, 0, 26)})
+            Items.Name = Library:Text(Items.Panel, "", {AnchorPoint = vec2(0.5, 0); Position = dim2(0, 90, 0, 205)})
+
+            local Source, Clone
+
+            local function Clear()
+                if Clone then Clone:Destroy() end
+                Source, Clone = nil, nil
+            end
+
+            local function Build(Character)
+                Clear()
+                if not (Character and Character:FindFirstChild("HumanoidRootPart")) then return end
+
+                local Old = Character.Archivable
+                Character.Archivable = true
+                local Success, Result = pcall(Character.Clone, Character)
+                Character.Archivable = Old
+                if not (Success and Result) then return end
+
+                for _, obj in Result:GetDescendants() do
+                    if obj:IsA("LuaSourceContainer") then
+                        obj:Destroy()
+                    elseif obj:IsA("BasePart") then
+                        obj.Anchored = true
+                    end
+                end
+
+                Result.Parent = World
+                local Center, Size = Result:GetBoundingBox()
+                local Root = Result:FindFirstChild("HumanoidRootPart")
+                local Forward = Root and Root.CFrame.LookVector or Center.LookVector
+                local Distance = (Size.Y / 2) / math.tan(math.rad(ViewCamera.FieldOfView / 2)) * 1.15
+                ViewCamera.CFrame = CFrame.lookAt(Center.Position + Forward * Distance, Center.Position)
+
+                Source, Clone = Character, Result
+            end
+
+            local function Update()
+                local Player = Panel.Player
+                if Player and Player.Parent ~= Players then
+                    Panel.Player, Player = nil, nil
+                end
+
+                local Character = Player and Player.Character
+                if Character ~= Source then
+                    Build(Character)
+                end
+
+                local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+                local Mine = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+                local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+
+                local Distance = "???"
+                if Root and Mine then
+                    Distance = string.format("%.0f studs", (Root.Position - Mine.Position).Magnitude)
+                end
+
+                local Ratio
+                if Humanoid and Humanoid.MaxHealth > 0 and Humanoid.MaxHealth < math.huge then
+                    Ratio = math.clamp(Humanoid.Health / Humanoid.MaxHealth, 0, 1)
+                end
+
+                Items.Distance.Text = '<font color="#82E66E">distance:</font> ' .. Distance
+                Items.Health.Text = "◀ " .. (Ratio and string.format("%d%%", math.floor(Ratio * 100 + 0.5)) or "???")
+                Items.Health.Position = dim2(0, 178, 0, 26 + 175 * (1 - (Ratio or 1)))
+                Items.Name.Text = Player and (Player.DisplayName .. ' <font color="#777777">@' .. Player.Name .. '</font>')
+                    or 'display <font color="#777777">@user</font>'
+            end
+
+            function Panel.SetPlayer(Player)
+                Panel.Player = Player
+                Clear()
+                Update()
+            end
+
+            local Elapsed = 0
+            Library:Connection(RunService.Heartbeat, function(dt)
+                Elapsed += dt
+                if Elapsed < 0.1 or not (Window.Visible and Items.Panel.Visible) then return end
+                Elapsed = 0
+                Update()
+            end)
+
+            Update()
+            return Panel
+        end
+
         function Library:Window(properties)
             local Cfg = {
                 Name = properties.Name or properties.name or "nebula";
-                Size = Library:FitSize(properties.Size or dim2(0, 455, 0, 560));
+                Size = Library:FitSize(properties.Size or dim2(0, 370, 0, 515));
                 TabInfo;
                 Items = {};
             }
@@ -1581,9 +1756,9 @@
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
-                        Position = dim2(0, 5, 0, 18);
+                        Position = dim2(0, 9, 0, 5);
                         BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, -10, 1, -23);
+                        Size = dim2(1, -18, 1, -19);
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
@@ -1659,12 +1834,23 @@
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                     }); Library:SaveGradient(gradient, "Deselected");
                     
+                    Items.TabBar = Library:Create("Frame", {
+                        Parent = Items.Window;
+                        Name = "\0";
+                        Position = dim2(0, 0, 0, -28);
+                        Size = dim2(1, 0, 0, 21);
+                        BorderSizePixel = 0;
+                        BackgroundColor3 = themes.preset.outline;
+                    }); Library:Themify(Items.TabBar, "outline", "BackgroundColor3")
+                    Library:Glow(Items.TabBar)
+
                     Items.Buttons = Library:Create( IsMobile and "ScrollingFrame" or "Frame" , {
-                        Parent = Items.TabButtons;
+                        Parent = Items.TabBar;
                         BackgroundTransparency = 1;
                         Name = "\0";
                         BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, 0, 1, -1);
+                        Position = dim2(0, 1, 0, 1);
+                        Size = dim2(1, -2, 1, -2);
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
@@ -1679,13 +1865,11 @@
                         Parent = Items.Buttons;
                         FillDirection = Enum.FillDirection.Horizontal;
                         SortOrder = Enum.SortOrder.LayoutOrder;
+                        HorizontalFlex = IsMobile and Enum.UIFlexAlignment.None or Enum.UIFlexAlignment.Fill;
                         Padding = dim(0, -1);
                     });
                     
-                    Library:Create( "UIPadding" , {
-                        Parent = Items.Buttons;
-                        PaddingTop = dim(0, 3)
-                    });
+                    
                     
                     Items.Outline = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
@@ -1819,6 +2003,62 @@
                     });  
                 --
                 
+                Items.UITitle.Visible = false
+                    for _, child in Items.Window:GetChildren() do
+                        if child == Items.Accent or child == Items.Outline then
+                            child.Visible = false
+                        end
+                    end
+                    for _, child in Items.TabButtons:GetChildren() do
+                        if child:IsA("Frame") and child.Size.Y.Offset <= 2 and child.Position.Y.Scale == 0 then
+                            child.Visible = false
+                        end
+                    end
+
+                    Library:Glow(Items.Window)
+
+                    local Header = Library:Create("Frame", {
+                        Parent = Items.TabButtons;
+                        Name = "\0";
+                        Size = dim2(1, 0, 1, -1);
+                        BackgroundTransparency = 1;
+                    })
+                    Library:Create("UIListLayout", {
+                        Parent = Header;
+                        FillDirection = Enum.FillDirection.Horizontal;
+                        VerticalAlignment = Enum.VerticalAlignment.Center;
+                        SortOrder = Enum.SortOrder.LayoutOrder;
+                        Padding = dim(0, 6);
+                    })
+                    Library:Create("UIPadding", {Parent = Header; PaddingLeft = dim(0, 7)})
+
+                    Items.Brand = Library:Text(Header, (properties.Brand or "Femboy.<font color=\"#C83C64\">Hooked</font>")
+                        .. ' <font color="#808080">: ' .. os.date("%m/%d/%Y") .. '</font>', {LayoutOrder = 1})
+
+                    local Divider = Library:Create("Frame", {
+                        Parent = Header;
+                        LayoutOrder = 2;
+                        Size = dim2(0, 1, 1, 0);
+                        BorderSizePixel = 0;
+                        BackgroundColor3 = themes.preset.inline;
+                    }); Library:Themify(Divider, "inline", "BackgroundColor3")
+
+                    local Success, Executor = pcall(function() return identifyexecutor() end)
+                    Library:Text(Header, '<font color="#5A8CF0">executor:</font> '
+                        .. (Success and type(Executor) == "string" and Executor or "???"), {LayoutOrder = 3})
+
+                    Library:Text(Items.Window, 'made by <font color="#FFFFFF">' .. (properties.Author or "@za1k") .. '</font> on dc',
+                        {Position = dim2(0, 11, 1, -13); TextSize = 10})
+                    Library:Text(Items.Window, '<font color="#78AA6E">version:</font> ' .. (properties.Version or "1.0.0"),
+                        {Position = dim2(0, 140, 1, -13); TextSize = 11})
+
+                    if not IsMobile and properties.Preview ~= false then
+                        Library.Preview = Library:PreviewPanel(Items.Window)
+                    else
+                        Library.Preview = nil
+                    end
+                --
+
                 -- Keybind list
                     Items.Keybind_List = Library:Create( "Frame" , {
                         Parent = Library.Items;
@@ -2087,7 +2327,8 @@
             end
 
             do -- Other
-                Library:Draggify(Items.Window)
+                Library:Draggify(Items.Window, nil, 29)
+                Library:Draggify(Items.TabBar, Items.Window, 29)
                 Library:Resizify(Items.Window)
 
                 -- on-screen menu button (the Menu Bind keybind cannot be pressed on a phone)
@@ -2128,7 +2369,7 @@
                     Items.Window.Size = Size
                     Items.Window.Position = dim2(
                         0, math.clamp(Items.Window.Position.X.Offset, 0, math.max(0, vp.X - Size.X.Offset)),
-                        0, math.clamp(Items.Window.Position.Y.Offset, 0, math.max(0, vp.Y - Size.Y.Offset))
+                        0, math.clamp(Items.Window.Position.Y.Offset, 29, math.max(29, vp.Y - Size.Y.Offset))
                     )
                 end
 
@@ -2204,7 +2445,7 @@
             end
 
             function Cfg.ChangeTitle(text)
-                Items.UITitle.Text = text
+                Items.Brand.Text = text
             end
 
             function Cfg.ToggleWatermark(bool) 
@@ -2213,6 +2454,12 @@
 
             function Cfg.ChangeWatermarkTitle(text)
                 Items.WatermarkTitle.Text = text
+            end
+
+            function Cfg.TogglePreview(bool)
+                if Library.Preview then
+                    Library.Preview.Items.Panel.Visible = bool
+                end
             end
 
             function Cfg.ToggleStatus(bool) 
@@ -2255,7 +2502,7 @@
                         Parent = Items.Button;
                         Name = "\0";
                         BackgroundTransparency = 0;
-                        Size = dim2(0, 0, 1, 0);
+                        Size = dim2(1, 0, 1, 0);
                         BorderSizePixel = 0;
                         AutomaticSize = Enum.AutomaticSize.XY;
                         TextSize = 12;
@@ -2904,6 +3151,9 @@
                     Items.DisplayNameLabel.Set("DisplayName: " .. player.DisplayName)
 
                     Cfg.Selected = SeperateData
+                    if Library.Preview then
+                        Library.Preview.SetPlayer(player)
+                    end
                     task.wait()
                     Items.PriorityDropdown.Set(SeperateData.Priority.Text)
                 end)
@@ -3511,6 +3761,40 @@
                     PaddingBottom = dim(0, 1);
                     Parent = Items.Section
                 });                
+
+                Items.Accent.Visible = false
+
+                Items.Collapse = Library:Create("TextButton", {
+                    Parent = Items.Section;
+                    Name = "\0";
+                    AnchorPoint = vec2(1, 0);
+                    Position = dim2(1, -3, 0, 4);
+                    Size = dim2(0, 18, 0, 16);
+                    BackgroundTransparency = 1;
+                    BorderSizePixel = 0;
+                    ZIndex = 3;
+                    FontFace = Library.Font;
+                    TextSize = 14;
+                    TextColor3 = themes.preset.text_color;
+                    Text = "−";
+                }); Library:Themify(Items.Collapse, "text_color", "TextColor3")
+
+                local Collapsed = false
+                local OpenSize = Items.Section.Size
+
+                function Cfg.SetCollapsed(bool)
+                    Collapsed = bool
+                    Library:CloseElement()
+                    Items.Inline.Visible = not bool
+                    Items.Collapse.Text = bool and "+" or "−"
+                    if Cfg.Size then
+                        Items.Section.Size = bool and dim2(1, 0, 0, 22) or OpenSize
+                    end
+                end
+
+                Items.Collapse.MouseButton1Click:Connect(function()
+                    Cfg.SetCollapsed(not Collapsed)
+                end)
             end;
 
             return setmetatable(Cfg, Library)
