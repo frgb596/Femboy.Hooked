@@ -1758,7 +1758,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Name = "\0";
                         Position = dim2(0, 9, 0, 5);
                         BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, -18, 1, -19);
+                        Size = dim2(1, -18, 1, -14);
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
@@ -2046,11 +2046,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     local Success, Executor = pcall(function() return identifyexecutor() end)
                     Library:Text(Header, '<font color="#5A8CF0">executor:</font> '
                         .. (Success and type(Executor) == "string" and Executor or "???"), {LayoutOrder = 3})
-
-                    Library:Text(Items.Window, 'made by <font color="#FFFFFF">' .. (properties.Author or "@za1k") .. '</font> on dc',
-                        {Position = dim2(0, 11, 1, -13); TextSize = 10})
-                    Library:Text(Items.Window, '<font color="#78AA6E">version:</font> ' .. (properties.Version or "1.0.0"),
-                        {Position = dim2(0, 140, 1, -13); TextSize = 11})
 
                     if not IsMobile and properties.Preview ~= false then
                         Library.Preview = Library:PreviewPanel(Items.Window)
