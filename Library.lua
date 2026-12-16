@@ -1607,10 +1607,51 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             Items.Name = Library:Text(Items.Panel, "", {AnchorPoint = vec2(0.5, 0); Position = dim2(0, 90, 0, 205)})
 
             local Source, Clone
+            local Pairs, PartCount = {}, 0
+
+            local function CountParts(Character)
+                local Total = 0
+                for _, obj in Character:GetDescendants() do
+                    if obj:IsA("BasePart") then Total += 1 end
+                end
+                return Total
+            end
+
+            -- clones keep child order but drop non-Archivable instances
+            local function PairParts(From, To)
+                local Index = 0
+                local Children = To:GetChildren()
+                for _, child in From:GetChildren() do
+                    if child.Archivable then
+                        Index += 1
+                        local Copy = Children[Index]
+                        if Copy and Copy.ClassName == child.ClassName then
+                            if child:IsA("BasePart") then table.insert(Pairs, {child, Copy}) end
+                            PairParts(child, Copy)
+                        end
+                    end
+                end
+            end
+
+            -- mirrors the live pose, facing as your own camera sees it
+            local function Sync()
+                local Root = Source and Source:FindFirstChild("HumanoidRootPart")
+                local Camera3D = workspace.CurrentCamera
+                if not (Root and Camera3D) then return end
+                local Look = Camera3D.CFrame.LookVector * Vector3.new(1, 0, 1)
+                if Look.Magnitude < 1e-3 then return end
+                local Frame = CFrame.lookAt(Root.Position, Root.Position + Look.Unit)
+                for _, Pair in Pairs do
+                    if Pair[1].Parent and Pair[2].Parent then
+                        Pair[2].CFrame = Frame:ToObjectSpace(Pair[1].CFrame)
+                    end
+                end
+            end
 
             local function Clear()
                 if Clone then Clone:Destroy() end
                 Source, Clone = nil, nil
+                Pairs, PartCount = {}, 0
             end
 
             local function Build(Character)
@@ -1623,8 +1664,10 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Character.Archivable = Old
                 if not (Success and Result) then return end
 
+                PairParts(Character, Result)
+
                 for _, obj in Result:GetDescendants() do
-                    if obj:IsA("LuaSourceContainer") then
+                    if obj:IsA("LuaSourceContainer") or obj:IsA("JointInstance") or obj:IsA("WeldConstraint") then
                         obj:Destroy()
                     elseif obj:IsA("BasePart") then
                         obj.Anchored = true
@@ -1632,13 +1675,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 end
 
                 Result.Parent = World
-                local Center, Size = Result:GetBoundingBox()
-                local Root = Result:FindFirstChild("HumanoidRootPart")
-                local Forward = Root and Root.CFrame.LookVector or Center.LookVector
-                local Distance = (Size.Y / 2) / math.tan(math.rad(ViewCamera.FieldOfView / 2)) * 1.15
-                ViewCamera.CFrame = CFrame.lookAt(Center.Position + Forward * Distance, Center.Position)
+                local _, Size = Result:GetBoundingBox()
+                local Distance = (math.max(Size.Y, 5) / 2) / math.tan(math.rad(ViewCamera.FieldOfView / 2)) * 1.2
+                ViewCamera.CFrame = CFrame.lookAt(Vector3.new(0, 0, Distance), Vector3.zero)
 
-                Source, Clone = Character, Result
+                Source, Clone, PartCount = Character, Result, CountParts(Character)
+                Sync()
             end
 
             local function Update()
@@ -1648,7 +1690,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 end
 
                 local Character = Player and Player.Character
-                if Character ~= Source then
+                if Character ~= Source or (Source and CountParts(Source) ~= PartCount) then
                     Build(Character)
                 end
 
@@ -1682,7 +1724,9 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             local Elapsed = 0
             Library:Connection(RunService.Heartbeat, function(dt)
                 Elapsed += dt
-                if Elapsed < 0.1 or not (Window.Visible and Items.Panel.Visible) then return end
+                if not (Window.Visible and Items.Panel.Visible) then return end
+                Sync()
+                if Elapsed < 0.1 then return end
                 Elapsed = 0
                 Update()
             end)
