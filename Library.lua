@@ -1,3 +1,17 @@
+--[[
+    Femboy.Hooked UI Library
+    Same API and look as the uploaded Library.lua:
+        local Library, Notifications, Themes = loadstring(...)()
+        local Window = Library:Window({Name = "Title"})
+        local Tab = Window:Tab({Name = "Combat"})
+        local Section = Tab:Section({Name = "Main", Side = "Left"})
+        Section:Toggle / Slider / Dropdown / Label / Textbox / Button / Keybind / Colorpicker
+        Library:Configs(Window)  -> full Settings tab (Interface, Configs, Themes)
+
+    Extras: Tab:AddLeftGroupbox / AddRightGroupbox, Tab:InterfaceManager / ConfigManager / ThemeManager,
+    Window:Notify, Window:LoadAutoload, Window:ImportConfig, Library:Confirm.
+]]
+
 local Players          = game:GetService("Players")
 local UIS              = game:GetService("UserInputService")
 local HttpService      = game:GetService("HttpService")
