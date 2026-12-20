@@ -2,7 +2,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
     local Camera, lp, gui_offset = Workspace.CurrentCamera, Players.LocalPlayer, GuiService:GetGuiInset().Y
     local mouse = lp:GetMouse()
 
-    -- Platform / input helpers (touch counts as a primary pointer everywhere)
     local IsMobile = InputService.TouchEnabled and not InputService.KeyboardEnabled
 
     local function IsPress(input)
@@ -19,15 +18,11 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
         return (Workspace.CurrentCamera or Camera).ViewportSize
     end
 
-    -- Data types
     local vec2, vec3, dim2, dim, rect, dim_offset = Vector2.new, Vector3.new, UDim2.new, UDim.new, Rect.new, UDim2.fromOffset
 
-    -- Extra data types
     local color, rgb, hex, hsv, rgbseq, rgbkey, numseq, numkey = Color3.new, Color3.fromRGB, Color3.fromHex, Color3.fromHSV, ColorSequence.new, ColorSequenceKeypoint.new, NumberSequence.new, NumberSequenceKeypoint.new
--- 
 
--- Library init
-    do -- unload a previous instance so re-executing does not stack UIs and connections
+    do
         local Previous = getgenv().Library
         if type(Previous) == "table" and type(Previous.Unload) == "function" then
             pcall(Previous.Unload, Previous)
@@ -42,17 +37,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
         },
         Flags = {},
         ConfigFlags = {},
-        Connections = {},   
+        Connections = {},
         Notifications = {Notifs = {}},
-        OpenElement = {}; -- type: table or userdata
+        OpenElement = {};
         EasingStyle = Enum.EasingStyle.Quint;
         TweeningSpeed = 0.25;
         IsMobile = IsMobile;
-        FadeMenu = false; -- true = old per-object fade on menu toggle (slow on big menus)
+        FadeMenu = false;
         MinSize = vec2(300, 260);
         Scrollers = {};
     }
-    
+
     local themes = {
         preset = {
             inline = rgb(50, 50, 50);
@@ -72,15 +67,15 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
         },
     }
 
-    for theme,color in themes.preset do 
+    for theme,color in themes.preset do
         themes.utility[theme] = {
-            BackgroundColor3 = {}; 	
+            BackgroundColor3 = {};
             TextColor3 = {};
             ImageColor3 = {};
             ScrollBarImageColor3 = {};
             Color = {};
         }
-    end 
+    end
 
     local Keys = {
         [Enum.KeyCode.LeftShift] = "LS",
@@ -135,20 +130,20 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
         [Enum.KeyCode.Escape] = "ESC",
         [Enum.KeyCode.Space] = "SPC",
     }
-        
+
     Library.__index = Library
 
     if not isfolder or not isfolder(Library.Directory) then
         pcall(makefolder, Library.Directory)
     end
 
-    for _,path in Library.Folders do 
+    for _,path in Library.Folders do
         pcall(makefolder, Library.Directory .. path)
     end
 
-    local Flags = Library.Flags 
+    local Flags = Library.Flags
     local ConfigFlags = Library.ConfigFlags
-    local Notifications = Library.Notifications 
+    local Notifications = Library.Notifications
 
     local Fonts = {}; do
         local function RegisterFont(Name, Weight, Style, Asset)
@@ -159,7 +154,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 writefile(TtfPath, Asset.Font())
             end
 
-            -- the .font json holds a session asset id, so it is rewritten each run (cheap, local only)
             writefile(FontPath, HttpService:JSONEncode({
                 name = Name,
                 faces = {
@@ -189,10 +183,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             Library.Font = Font.fromEnum(Enum.Font.Code)
         end
     end
---
 
--- Library functions 
-    -- Misc functions
         function Library:GetTransparency(obj)
             if obj:IsA("Frame") then
                 return {"BackgroundTransparency"}
@@ -204,21 +195,21 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 return { "BackgroundTransparency", "ScrollBarImageTransparency" }
             elseif obj:IsA("TextBox") then
                 return { "TextTransparency", "BackgroundTransparency" }
-            elseif obj:IsA("UIStroke") then 
+            elseif obj:IsA("UIStroke") then
                 return { "Transparency" }
             end
-            
+
             return nil
         end
 
         function Library:Tween(Object, Properties, Info)
             local tween = TweenService:Create(Object, Info or TweenInfo.new(Library.TweeningSpeed, Library.EasingStyle, Enum.EasingDirection.InOut, 0, false, 0), Properties)
             tween:Play()
-            
+
             return tween
         end
 
-        local FadeState = setmetatable({}, {__mode = "k"}) -- obj -> {[prop] = {Rest = number, Tween = Tween}}
+        local FadeState = setmetatable({}, {__mode = "k"})
 
         function Library:Fade(obj, prop, vis, speed)
             if not (obj and prop) then
@@ -233,7 +224,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             local State = PerObj[prop]
             if State then
-                -- a fade is already running: cancel it and reuse the transparency recorded before it started
+
                 if State.Tween then
                     State.Tween:Cancel()
                 end
@@ -250,7 +241,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             Tween.Completed:Once(function(PlaybackState)
                 if PlaybackState ~= Enum.PlaybackState.Completed or State.Tween ~= Tween then
-                    return -- cancelled or superseded by a newer fade
+                    return
                 end
 
                 State.Tween = nil
@@ -301,7 +292,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Text = ""
             })
 
-            for i = 1, 2 do -- small diagonal grip marks so the handle is findable
+            for i = 1, 2 do
                 local Mark = Library:Create("Frame", {
                     Parent = Resizing;
                     AnchorPoint = vec2(0.5, 0.5);
@@ -347,7 +338,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             end)
         end
 
-        -- Object (or list of objects) under a point. Pass input.Position when you have it (touch has no cursor).
         function Library:Hovering(Object, Point)
             if type(Object) == "table" then
                 for _, obj in Object do
@@ -366,7 +356,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             return pos.Y <= y and y <= pos.Y + size.Y and pos.X <= x and x <= pos.X + size.X
         end
 
-        -- Returns a function that reports whether the last press turned into a real drag (so taps can be told apart)
         function Library:Draggify(Handle, Target, TopInset)
             local Parent = Target or Handle
             TopInset = TopInset or 0
@@ -387,7 +376,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 end
             end)
 
-            -- global end, so releasing outside the frame (fast drag) cannot leave it stuck to the cursor
             Library:Connection(InputService.InputEnded, function(Input)
                 if Dragging and IsPress(Input) then
                     Dragging = false
@@ -422,13 +410,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 table.insert(Values, tonumber(Value))
             end
 
-            if #Values == 4 then              
+            if #Values == 4 then
                 return unpack(Values)
             else
                 return
             end
         end
-        
+
         function Library:Lerp(start, finish, t)
             t = t or 1 / 8
 
@@ -441,11 +429,11 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             end
 
             local EnumParts = {}
-            
+
             for part in string.gmatch(enum, "[%w_]+") do
                 table.insert(EnumParts, part)
             end
-        
+
             local EnumTable = Enum
 
             for i = 2, #EnumParts do
@@ -456,10 +444,10 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 if not ok or EnumItem == nil then
                     return nil
                 end
-        
+
                 EnumTable = EnumItem
             end
-            
+
             return EnumTable
         end
 
@@ -481,13 +469,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
         end
 
         local ConfigHolder;
-        function Library:UpdateConfigList() 
-            if not ConfigHolder then 
-                return 
+        function Library:UpdateConfigList()
+            if not ConfigHolder then
+                return
             end
-            
+
             local List = {}
-            
+
             for _,file in listfiles(Library.Directory .. "/configs") do
                 local Name = (file:match("([^/\\]+)$") or file):gsub("%.cfg$", "")
                 List[#List + 1] = Name
@@ -496,33 +484,32 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             ConfigHolder.RefreshOptions(List)
         end
 
-        function Library:Keypicker(properties) 
+        function Library:Keypicker(properties)
             local Cfg = {
-                Name = properties.Name or "Color", 
+                Name = properties.Name or "Color",
                 Flag = properties.Flag or properties.Name or "Colorpicker",
                 Callback = properties.Callback or function() end,
 
-                Color = properties.Color or color(1, 1, 1), -- Default to white color if not provided
+                Color = properties.Color or color(1, 1, 1),
                 Alpha = properties.Alpha or properties.Transparency or 0,
-                
-                Mode = properties.Mode or "Keypicker"; -- Animation
 
-                -- Other
-                Open = false, 
+                Mode = properties.Mode or "Keypicker";
+
+                Open = false,
                 Items = {};
             }
 
-            local DraggingSat = false 
-            local DraggingHue = false 
-            local DraggingAlpha = false 
+            local DraggingSat = false
+            local DraggingHue = false
+            local DraggingAlpha = false
 
-            local h, s, v = Cfg.Color:ToHSV() 
-            local a = Cfg.Alpha 
+            local h, s, v = Cfg.Color:ToHSV()
+            local a = Cfg.Alpha
 
             Flags[Cfg.Flag] = {Color = Cfg.Color, Transparency = Cfg.Alpha}
 
-            local Items = Cfg.Items; do 
-                -- Component
+            local Items = Cfg.Items; do
+
                     Items.ColorpickerObject = Library:Create( "TextButton" , {
                         Name = "\0";
                         Text = "";
@@ -533,7 +520,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.ColorpickerObject, "inline", "BackgroundColor3")
-                    
+
                     Items.InlineColorPicker = Library:Create( "Frame" , {
                         Parent = Items.ColorpickerObject;
                         Name = "\0";
@@ -543,12 +530,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIGradient" , {
                         Color = rgbseq{rgbkey(0, rgb(162, 162, 162)), rgbkey(1, rgb(162, 162, 162))};
                         Parent = Items.InlineColorPicker
                     });
-                    
+
                     Items.Inner = Library:Create( "Frame" , {
                         Parent = Items.InlineColorPicker;
                         Name = "\0";
@@ -558,9 +545,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                --
-                
-                -- Colorpicker
+
                     Items.Colorpicker = Library:Create( "TextButton" , {
                         Parent = Library.Other;
                         Text = "";
@@ -584,14 +569,14 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Fade, "gradient", "BackgroundColor3")
-                    
+
                     Items.UIStroke = Library:Create( "UIStroke" , {
                         Color = themes.preset.outline;
                         LineJoinMode = Enum.LineJoinMode.Miter;
                         Parent = Items.Colorpicker;
                         ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
                     }); Library:Themify(Items.UIStroke, "outline", "Color")
-                    
+
                     Items.ColorTab = Library:Create( "Frame" , {
                         Parent = Items.Colorpicker;
                         Name = "\0";
@@ -601,7 +586,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.ColorTab, "gradient", "BackgroundColor3")
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingTop = dim(0, 2);
                         PaddingBottom = dim(0, 2);
@@ -609,7 +594,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         PaddingRight = dim(0, 2);
                         PaddingLeft = dim(0, 2)
                     });
-                    
+
                     Items.SatValHolder = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.ColorTab;
@@ -618,7 +603,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.SatValHolder, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.SatValHolder;
                         Name = "\0";
@@ -628,7 +613,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.Color = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -638,7 +623,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(0, 221, 255)
                     });
-                    
+
                     Items.Val = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.Color;
@@ -647,12 +632,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIGradient" , {
                         Parent = Items.Val;
                         Transparency = numseq{numkey(0, 0), numkey(1, 1)}
                     });
-                    
+
                     Items.SatValPicker = Library:Create( "Frame" , {
                         Name = "\0";
                         AnchorPoint = vec2(0.5, 0);
@@ -663,7 +648,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         ZIndex = 3;
                         BackgroundColor3 = rgb(0, 0, 0)
                     });
-                    
+
                     Items.inline = Library:Create( "Frame" , {
                         Parent = Items.SatValPicker;
                         Name = "\0";
@@ -674,7 +659,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.Sat = Library:Create( "TextButton" , {
                         Parent = Items.Color;
                         Name = "\0";
@@ -686,14 +671,14 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 270;
                         Transparency = numseq{numkey(0, 0), numkey(1, 1)};
                         Parent = Items.Sat;
                         Color = rgbseq{rgbkey(0, rgb(0, 0, 0)), rgbkey(1, rgb(0, 0, 0))}
                     });
-                    
+
                     Items.AlphaInputFrame = Library:Create( "Frame" , {
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.ColorTab;
@@ -704,7 +689,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.AlphaInputFrame, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.AlphaInputFrame;
                         Name = "\0";
@@ -714,7 +699,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.Input = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -724,13 +709,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Input;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Items.InputAlpha = Library:Create( "TextBox" , {
                         CursorPosition = -1;
                         Parent = Items.Input;
@@ -750,17 +735,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.InputAlpha;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingLeft = dim(0, 3);
                         Parent = Items.InputAlpha
                     });
-                    
+
                     Items.RGBTextBox = Library:Create( "Frame" , {
                         AnchorPoint = vec2(0, 1);
                         Parent = Items.ColorTab;
@@ -771,7 +756,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.RGBTextBox, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.RGBTextBox;
                         Name = "\0";
@@ -781,7 +766,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.Input = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -791,13 +776,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Input;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Items.RGBInput = Library:Create( "TextBox" , {
                         CursorPosition = -1;
                         Parent = Items.Input;
@@ -817,17 +802,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.RGBInput;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingLeft = dim(0, 3);
                         Parent = Items.RGBInput
                     });
-                    
+
                     Items.AlphaSlider = Library:Create( "TextButton" , {
                         AnchorPoint = vec2(1, 1);
                         Parent = Items.ColorTab;
@@ -840,7 +825,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.AlphaSlider, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.AlphaSlider;
                         Name = "\0";
@@ -850,7 +835,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.Background = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -860,13 +845,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Background;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(9, 9, 9))}
                     });
-                    
+
                     Items.AlphaPicker = Library:Create( "Frame" , {
                         Parent = Items.Background;
                         Name = "\0";
@@ -876,7 +861,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Position = dim2(0, -1, 0, -1);
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.HueSlider = Library:Create( "TextButton" , {
                         AnchorPoint = vec2(1, 1);
                         Parent = Items.ColorTab;
@@ -889,7 +874,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.HueSlider, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.HueSlider;
                         Name = "\0";
@@ -899,7 +884,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.hue_drag = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -909,13 +894,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.hue_drag;
                         Color = rgbseq{rgbkey(0, rgb(255, 0, 0)), rgbkey(0.17, rgb(255, 255, 0)), rgbkey(0.33, rgb(0, 255, 0)), rgbkey(0.5, rgb(0, 255, 255)), rgbkey(0.67, rgb(0, 0, 255)), rgbkey(0.83, rgb(255, 0, 255)), rgbkey(1, rgb(255, 0, 0))}
                     });
-                    
+
                     Items.HuePicker = Library:Create( "Frame" , {
                         Parent = Items.hue_drag;
                         Name = "\0";
@@ -925,8 +910,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Position = dim2(0, -1, 0, -1);
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
-                    if Cfg.Mode == "Animation" then 
+
+                    if Cfg.Mode == "Animation" then
                         Items.AnimationTab = Library:Create( "Frame" , {
                             Visible = false;
                             Parent = Items.Colorpicker;
@@ -937,7 +922,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             BackgroundColor3 = themes.preset.gradient
                         });	Library:Themify(Items.AnimationTab, "gradient", "BackgroundColor3")
-                        
+
                         Library:Create( "UIPadding" , {
                             PaddingTop = dim(0, 2);
                             PaddingBottom = dim(0, 2);
@@ -945,7 +930,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             PaddingRight = dim(0, 2);
                             PaddingLeft = dim(0, 2)
                         });
-                        
+
                         Items.Elements = Library:Create( "Frame" , {
                             BorderColor3 = rgb(0, 0, 0);
                             Parent = Items.AnimationTab;
@@ -957,13 +942,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             AutomaticSize = Enum.AutomaticSize.Y;
                             BackgroundColor3 = rgb(255, 255, 255)
                         });
-                        
+
                         Library:Create( "UIListLayout" , {
                             Parent = Items.Elements;
                             Padding = dim(0, 4);
                             SortOrder = Enum.SortOrder.LayoutOrder
                         });
-                        
+
                         Library:Create( "UIPadding" , {
                             PaddingBottom = dim(0, 10);
                             Parent = Items.Elements
@@ -996,9 +981,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             end
                         end)
                     end
-                -- 
 
-                -- 
                     Items.TabButtons = Library:Create( "Frame" , {
                         Parent = Items.Colorpicker;
                         Name = "\0";
@@ -1008,7 +991,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.TabButtons;
@@ -1017,13 +1000,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         Name = "\0";
@@ -1039,7 +1022,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Parent = Items.TabButtons;
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                     }); Library:SaveGradient(gradient, "Deselected");
-                    
+
                     Items.Buttons = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         BackgroundTransparency = 1;
@@ -1049,19 +1032,19 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Buttons;
                         FillDirection = Enum.FillDirection.Horizontal;
                         SortOrder = Enum.SortOrder.LayoutOrder;
                         Padding = dim(0, -1);
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         Parent = Items.Buttons;
                         PaddingTop = dim(0, 3)
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
@@ -1073,17 +1056,15 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                --
-                
-                -- Buttons
+
                     local Tabs = {}
                     local OldTab;
 
-                    if Cfg.Mode == "Animation" then 
+                    if Cfg.Mode == "Animation" then
                         Tabs = {"ColorTab", "AnimationTab"}
-                    else 
+                    else
                         Tabs = {"ColorTab"}
-                    end 
+                    end
 
                     for _,tab in Tabs do
                         local Temp = {}
@@ -1099,7 +1080,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             AutoButtonColor = false;
                             BackgroundColor3 = rgb(255, 255, 255)
                         });
-                        
+
                         Temp.Background = Library:Create( "TextLabel" , {
                             FontFace = Library.Font;
                             TextColor3 = themes.preset.text_color;
@@ -1114,18 +1095,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             TextSize = 12;
                             BackgroundColor3 = themes.preset.tab_background
                         });	Library:Themify(Temp.Background, "tab_background", "BackgroundColor3")
-                        
+
                         Temp.TextPadding = Library:Create( "UIPadding" , {
                             Parent = Temp.Background;
                             PaddingRight = dim(0, 6);
                             PaddingLeft = dim(0, 5)
                         });
-                        
+
                         Library:Create( "UIStroke" , {
                             Parent = Temp.Background;
                             LineJoinMode = Enum.LineJoinMode.Miter;
                         });
-                        
+
                         Temp.Fill = Library:Create( "Frame" , {
                             BorderColor3 = rgb(0, 0, 0);
                             AnchorPoint = vec2(0, 1);
@@ -1138,13 +1119,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             BackgroundColor3 = themes.preset.gradient
                         });	Library:Themify(Temp.Fill, "gradient", "BackgroundColor3")
-                        
+
                         local gradient = Library:Create( "UIGradient" , {
                             Rotation = 90;
                             Parent = Temp.Button;
                             Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                         });  Library:SaveGradient(gradient, "Selected");
-                        
+
                         Temp.UIStroke = Library:Create( "UIStroke" , {
                             Color = themes.preset.outline;
                             LineJoinMode = Enum.LineJoinMode.Miter;
@@ -1152,25 +1133,25 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                         });	Library:Themify(Temp.UIStroke, "outline", "Color");
 
-                        if _ == 1 then 
+                        if _ == 1 then
                             OldTab = Temp
-                        end 
+                        end
 
                         Temp.Button.MouseButton1Click:Connect(function()
-                            for _,close in Tabs do 
+                            for _,close in Tabs do
                                 Items[close].Visible = false
-                            end 
-                            
-                            if OldTab then 
+                            end
+
+                            if OldTab then
                                 Library:Tween(OldTab.Fill, {BackgroundTransparency = 1})
                                 Library:Tween(OldTab.Background, {BackgroundTransparency = 0})
-                            end 
+                            end
 
                             Items[tab].Visible = true
                             Library:Tween(Temp.Fill, {BackgroundTransparency = 0})
                             Library:Tween(Temp.Background, {BackgroundTransparency = 1})
 
-                            if Items.Dropdown then 
+                            if Items.Dropdown then
                                 Items.Dropdown.SetVisible(false)
                                 Items.Dropdown.Open = false
 
@@ -1181,47 +1162,47 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                                 Items.Secondary.Open = false
                             end
 
-                            Items.Fade.BackgroundTransparency = 0 
+                            Items.Fade.BackgroundTransparency = 0
                             Library:Tween(Items.Fade, {BackgroundTransparency = 1})
 
                             OldTab = Temp
                         end)
-                    end 
-                --
+                    end
+
             end;
-            
-            if Cfg.Mode == "Animation" then 
+
+            if Cfg.Mode == "Animation" then
                 local Index = setmetatable(Cfg, Library)
                 Items.Dropdown = Index:Dropdown({Name = "Animation", Flag = Cfg.Flag .. "_ANIMATION_TYPE", Options = {"None", "Rainbow", "Fading", "Flashing"}})
                 Items.Primary = Index:Label({Name = "Primary"}):Keypicker({Mode = "Keypicker", Flag = Cfg.Flag .. "_PRIMARY_COLOR"})
                 Items.Secondary = Index:Label({Name = "Secondary"}):Keypicker({Mode = "Keypicker", Flag = Cfg.Flag .. "_SECONDARY_COLOR"})
                 Index:Slider({Name = "Speed", Min = 0, Max = 100, Interval = 1, Suffix = "%", Flag = Cfg.Flag .. "_ANIMATION_SPEED"})
-                
-                Library:Connection(InputService.InputBegan, function(input, game_event) 
+
+                Library:Connection(InputService.InputBegan, function(input, game_event)
                     if IsPress(input) then
                         if Items.Colorpicker.Visible and not Library:Hovering({
-                                Items.ColorpickerObject, 
-                                Items.Dropdown.Items.DropdownElements, 
-                                Items.Dropdown.Items.Dropdown, 
+                                Items.ColorpickerObject,
+                                Items.Dropdown.Items.DropdownElements,
+                                Items.Dropdown.Items.Dropdown,
                                 Items.Colorpicker,
                                 Items.Primary.Items.Colorpicker,
                                 Items.Secondary.Items.Colorpicker
                             }, input.Position) then
                             Items.Dropdown.SetVisible(false)
                             Items.Dropdown.Open = false
-                            
+
                             Cfg.Open = false
                             Cfg.SetVisible(false)
-                            
+
                             Items.Primary.SetVisible(false)
                             Items.Primary.Open = false
 
                             Items.Secondary.SetVisible(false)
                             Items.Secondary.Open = false
-                        end 
-                    end 
-                end) 
-                
+                        end
+                    end
+                end)
+
                 local Pickers = {Items.Primary, Items.Secondary}
                 for _,picker in Pickers do
                     Library:Connection(InputService.InputBegan, function(input, game_event)
@@ -1229,53 +1210,53 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             if picker.Items.Colorpicker.Visible and not Library:Hovering({picker.Items.ColorpickerObject, picker.Items.Colorpicker}, input.Position) then
                                 picker.SetVisible(false)
                                 picker.Open = false
-                            end 
-                        end 
+                            end
+                        end
                     end)
                 end
             end
-            
+
             function Cfg.SetVisible(bool)
-                Items.Fade.BackgroundTransparency = 0 
+                Items.Fade.BackgroundTransparency = 0
                 Library:Tween(Items.Fade, {BackgroundTransparency = 1})
 
                 Items.Colorpicker.Visible = bool
                 Items.Colorpicker.Parent = bool and Library.Items or Library.Other
                 Items.Colorpicker.Position = dim2(0, Items.ColorpickerObject.AbsolutePosition.X + 2, 0, Items.ColorpickerObject.AbsolutePosition.Y + 74)
             end
-            
-            function Cfg.Set(color, alpha)
-                if type(color) == "boolean" then 
-                    return
-                end 
 
-                if color then 
+            function Cfg.Set(color, alpha)
+                if type(color) == "boolean" then
+                    return
+                end
+
+                if color then
                     h, s, v = color:ToHSV()
                 end
-                
-                if alpha then 
+
+                if alpha then
                     a = alpha
-                end 
-                
+                end
+
                 local Color = hsv(h, s, v)
 
                 Items.SatValPicker.Position = dim2(s, 0, 1 - v, 0)
                 Items.AlphaPicker.Position = dim2(0, -1, a, -1)
                 Items.HuePicker.Position = dim2(0, -1, h, -1)
-                
+
                 Items.Inner.BackgroundColor3 = hsv(h,s,v)
                 Items.InlineColorPicker.BackgroundColor3 = hsv(h,s,v)
                 Items.Color.BackgroundColor3 = hsv(h, 1, 1)
 
                 Flags[Cfg.Flag] = {
                     Color = Color;
-                    Transparency = a 
+                    Transparency = a
                 }
-                
-                local Color = Items.InlineColorPicker.BackgroundColor3 -- Overwriting to format<<
+
+                local Color = Items.InlineColorPicker.BackgroundColor3
                 Items.RGBInput.Text = string.format("%s, %s, %s, ", Library:Round(Color.R * 255), Library:Round(Color.G * 255), Library:Round(Color.B * 255))
                 Items.RGBInput.Text ..= Library:Round(1 - a, 0.01)
-                
+
                 Items.InputAlpha.Text = Library:ConvertHex(Color, 1 - a)
 
                 Cfg.Callback(Color, a)
@@ -1283,8 +1264,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             function Cfg.UpdateColor(input)
                 local offset = vec2(input.Position.X, input.Position.Y)
-                
-                if DraggingSat then	
+
+                if DraggingSat then
                     s = math.clamp((offset - Items.Sat.AbsolutePosition).X / Items.Sat.AbsoluteSize.X, 0, 1)
                     v = 1 - math.clamp((offset - Items.Sat.AbsolutePosition).Y / Items.Sat.AbsoluteSize.Y, 0, 1)
                 elseif DraggingHue then
@@ -1298,12 +1279,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             Items.ColorpickerObject.MouseButton1Click:Connect(function()
                 Cfg.Open = not Cfg.Open
-                Cfg.SetVisible(Cfg.Open)            
+                Cfg.SetVisible(Cfg.Open)
             end)
 
             Library:Connection(InputService.InputChanged, function(input)
                 if (DraggingSat or DraggingHue or DraggingAlpha) and IsMove(input) then
-                    Cfg.UpdateColor(input) 
+                    Cfg.UpdateColor(input)
                 end
             end)
 
@@ -1314,7 +1295,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     DraggingAlpha = false
                     Library:LockScroll(false)
                 end
-            end)    
+            end)
 
             Items.AlphaSlider.InputBegan:Connect(function(input)
                 if IsPress(input) then
@@ -1323,7 +1304,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Cfg.UpdateColor(input)
                 end
             end)
-            
+
             Items.HueSlider.InputBegan:Connect(function(input)
                 if IsPress(input) then
                     DraggingHue = true
@@ -1331,7 +1312,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Cfg.UpdateColor(input)
                 end
             end)
-            
+
             Items.Sat.InputBegan:Connect(function(input)
                 if IsPress(input) then
                     DraggingSat = true
@@ -1343,10 +1324,10 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             Items.RGBInput.FocusLost:Connect(function()
                 local text = Items.RGBInput.Text
                 local r, g, b, a = Library:Convert(text)
-                
-                if r and g and b and a then 
+
+                if r and g and b and a then
                     Cfg.Set(rgb(r, g, b), 1 - a)
-                end 
+                end
             end)
 
             Items.InputAlpha.FocusLost:Connect(function()
@@ -1358,11 +1339,11 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             ConfigFlags[Cfg.Flag] = Cfg.Set
 
             return setmetatable(Cfg, Library)
-        end 
+        end
 
         function Library:GetConfig()
             local Config = {}
-            
+
             for Idx, Value in Flags do
                 if type(Value) == "table" and Value.mode ~= nil then
                     Config[Idx] = {active = Value.active, mode = Value.mode, key = Value.key ~= nil and tostring(Value.key) or "NONE"}
@@ -1371,38 +1352,38 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 else
                     Config[Idx] = Value
                 end
-            end 
+            end
 
             return HttpService:JSONEncode(Config)
         end
 
-        function Library:LoadConfig(JSON) 
+        function Library:LoadConfig(JSON)
             local ok, Config = pcall(HttpService.JSONDecode, HttpService, JSON)
 
             if not ok or type(Config) ~= "table" then
                 return false
             end
-            
-            for Idx, Value in Config do                
-                if Idx == "config_Name_list" or Idx == "config_name_list" then 
-                    continue 
+
+            for Idx, Value in Config do
+                if Idx == "config_Name_list" or Idx == "config_name_list" then
+                    continue
                 end
 
                 local Function = ConfigFlags[Idx]
 
-                if Function then 
+                if Function then
                     if type(Value) == "table" and Value["Transparency"] and Value["Color"] then
                         pcall(Function, hex(Value["Color"]), Value["Transparency"])
                     else
                         pcall(Function, Value)
                     end
-                end 
-            end 
+                end
+            end
 
             return true
-        end 
-        
-        function Library:Round(num, float) 
+        end
+
+        function Library:Round(num, float)
             local Multiplier = 1 / (float or 1)
             return math.floor(num * Multiplier + 0.5) / Multiplier
         end
@@ -1411,58 +1392,47 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             table.insert(themes.utility[theme][property], instance)
         end
 
-        function Library:SaveGradient(instance, theme) -- instance, tabfill or background, color
+        function Library:SaveGradient(instance, theme)
             table.insert(themes.gradients[theme], instance)
         end
 
-        --[[
-            gradients = {
-            Selected = {};
-            Deselected = {};
-        },
-        gradient_preset = {
-            Selected = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)};
-            Deselected = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)};
-        },
-        ]]
-
         function Library:RefreshTheme(theme, color)
-            for property,instances in themes.utility[theme] do 
+            for property,instances in themes.utility[theme] do
                 for index = #instances, 1, -1 do
                     local object = instances[index]
 
                     if typeof(object) == "Instance" and object.Parent == nil and not object:IsDescendantOf(game) then
-                        table.remove(instances, index) -- destroyed, stop tracking it
-                    elseif object[property] == themes.preset[theme] then 
-                        object[property] = color 
+                        table.remove(instances, index)
+                    elseif object[property] == themes.preset[theme] then
+                        object[property] = color
                     end
-                end 
+                end
             end
 
-            themes.preset[theme] = color 
-        end 
+            themes.preset[theme] = color
+        end
 
         function Library:Connection(signal, callback)
             local connection = signal:Connect(callback)
-            
+
             table.insert(Library.Connections, connection)
 
-            return connection 
+            return connection
         end
 
-        function Library:CloseElement() 
+        function Library:CloseElement()
             local IsMulti = typeof(Library.OpenElement)
 
-            if not Library.OpenElement then 
-                return 
+            if not Library.OpenElement then
+                return
             end
 
             for i = 1, #Library.OpenElement do
                 local Data = Library.OpenElement[i]
 
-                if Data.Ignore then 
-                    continue 
-                end 
+                if Data.Ignore then
+                    continue
+                end
 
                 Data.SetVisible(false)
                 Data.Open = false
@@ -1472,9 +1442,9 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 		end
 
         function Library:Create(instance, options)
-            local ins = Instance.new(instance) 
+            local ins = Instance.new(instance)
 
-            if instance == "TextButton" then -- defaults first so options can still override them
+            if instance == "TextButton" then
                 ins.AutoButtonColor = false
                 ins.Text = ""
             end
@@ -1486,20 +1456,20 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             if instance == "ScrollingFrame" then
                 table.insert(Library.Scrollers, ins)
             end
-            
-            return ins 
+
+            return ins
         end
 
-        function Library:Unload() 
-            if Library.Items then 
+        function Library:Unload()
+            if Library.Items then
                 Library.Items:Destroy()
             end
 
-            if Library.Other then 
+            if Library.Other then
                 Library.Other:Destroy()
             end
-            
-            for _,connection in Library.Connections do 
+
+            for _,connection in Library.Connections do
                 pcall(function() connection:Disconnect() end)
             end
 
@@ -1513,12 +1483,10 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             table.clear(Notifications.Notifs)
 
             if getgenv().Library == Library then
-                getgenv().Library = nil 
+                getgenv().Library = nil
             end
         end
-    --
-    
-    -- Library element functions
+
         function Library:Glow(Parent)
             for i = 1, 8 do
                 local Ring = Library:Create("Frame", {
@@ -1698,7 +1666,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 TabInfo;
                 Items = {};
             }
-            
+
             Library.Items = Library:Create( "ScreenGui" , {
                 Parent = CoreGui;
                 Name = "\0";
@@ -1706,17 +1674,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 ZIndexBehavior = Enum.ZIndexBehavior.Global;
                 IgnoreGuiInset = true;
             });
-            
+
             Library.Other = Library:Create( "ScreenGui" , {
                 Parent = CoreGui;
                 Name = "\0";
                 Enabled = false;
                 ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
                 IgnoreGuiInset = true;
-            }); 
+            });
 
             local Items = Cfg.Items; do
-                -- Window
+
                     Items.Window = Library:Create( "Frame" , {
                         Parent = Library.Items;
                         Name = "\0";
@@ -1736,7 +1704,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Inline, "gradient", "BackgroundColor3")
-                    
+
                     Items.Gradient = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -1746,13 +1714,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Gradient;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -1762,7 +1730,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -1772,7 +1740,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.Background = Library:Create( "Frame" , {
                         Parent = Items.Outline;
                         Name = "\0";
@@ -1782,7 +1750,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.background
                     });	Library:Themify(Items.Background, "background", "BackgroundColor3")
-                    
+
                     Items.PageHolder = Library:Create( "Frame" , {
                         Parent = Items.Background;
                         Name = "\0";
@@ -1792,7 +1760,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.PageHolder, "outline", "BackgroundColor3")
-                    
+
                     Items.TabButtons = Library:Create( "Frame" , {
                         Parent = Items.PageHolder;
                         Name = "\0";
@@ -1802,7 +1770,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.TabButtons;
@@ -1811,13 +1779,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         Name = "\0";
@@ -1833,7 +1801,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Parent = Items.TabButtons;
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                     }); Library:SaveGradient(gradient, "Deselected");
-                    
+
                     Items.TabBar = Library:Create("Frame", {
                         Parent = Items.Window;
                         Name = "\0";
@@ -1854,13 +1822,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    if IsMobile then 
+                    if IsMobile then
                         Items.Buttons.ScrollingDirection = Enum.ScrollingDirection.X
                         Items.Buttons.AutomaticCanvasSize = Enum.AutomaticSize.X
                         Items.Buttons.CanvasSize = dim2(0, 0, 0, 0)
                         Items.Buttons.ScrollBarThickness = 0
                     end
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Buttons;
                         FillDirection = Enum.FillDirection.Horizontal;
@@ -1868,9 +1836,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         HorizontalFlex = IsMobile and Enum.UIFlexAlignment.None or Enum.UIFlexAlignment.Fill;
                         Padding = dim(0, -1);
                     });
-                    
-                    
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
@@ -1882,7 +1848,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.PageHolder = Library:Create( "Frame" , {
                         Parent = Items.PageHolder;
                         Name = "\0";
@@ -1902,7 +1868,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         ZIndex = 5;
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.background
-                    });	Library:Themify(Items.Fade, "background", "BackgroundColor3")                
+                    });	Library:Themify(Items.Fade, "background", "BackgroundColor3")
 
                     Items.FadeGradient = Library:Create( "Frame" , {
                         Name = "\0";
@@ -1913,12 +1879,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.FadeGradient;
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
-                    }); Library:SaveGradient(gradient, "Deselected");                
+                    }); Library:SaveGradient(gradient, "Deselected");
 
                     Items.Gradient = Library:Create( "Frame" , {
                         Name = "\0";
@@ -1928,23 +1894,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Gradient;
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                     }); Library:SaveGradient(gradient, "Deselected");
-                    
-                    -- Items.Outline = Library:Create( "Frame" , {
-                    --     Parent = Items.PageHolder;
-                    --     Name = "\0";
-                    --     Position = dim2(0, 2, 0, 3);
-                    --     BorderColor3 = rgb(0, 0, 0);
-                    --     Size = dim2(1, -4, 0, 1);
-                    --     BorderSizePixel = 0;
-                    --     BackgroundColor3 = themes.preset.outline
-                    -- });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Size = dim2(1, -2, 1, -5);
@@ -1955,7 +1911,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Inline, "gradient", "BackgroundColor3")
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Parent = Items.Window;
                         Name = "\0";
@@ -1965,13 +1921,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Window;
                         Name = "\0";
@@ -1981,7 +1937,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.UITitle = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = themes.preset.text_color;
@@ -1996,13 +1952,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.UITitle;
                         LineJoinMode = Enum.LineJoinMode.Miter
-                    });  
-                --
-                
+                    });
+
                 Items.UITitle.Visible = false
                     for _, child in Items.Window:GetChildren() do
                         if child == Items.Accent or child == Items.Outline then
@@ -2052,9 +2007,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     else
                         Library.Preview = nil
                     end
-                --
 
-                -- Keybind list
                     Items.Keybind_List = Library:Create( "Frame" , {
                         Parent = Library.Items;
                         Name = "\0";
@@ -2064,7 +2017,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.XY;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Keybind_List, "outline", "BackgroundColor3"); Library:Draggify(Items.Keybind_List)
-                        
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
                         Name = "\0";
@@ -2074,7 +2027,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Inline, "gradient", "BackgroundColor3")
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
                         Name = "\0";
@@ -2084,13 +2037,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
                         Name = "\0";
@@ -2100,7 +2053,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.Activity = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = themes.preset.text_color;
@@ -2116,12 +2069,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.Activity;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Items.Gradient = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
                         Name = "\0";
@@ -2131,18 +2084,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Gradient;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingBottom = dim(0, 5);
                         Parent = Items.Keybind_List
                     });
-                    
+
                     Items.Elements = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Items.Keybind_List;
@@ -2154,13 +2107,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.Y;
                         BackgroundColor3 = rgb(255, 255, 255)
                     }); Library.KeybindParent = Items.Elements
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Elements;
                         Padding = dim(0, 3);
                         SortOrder = Enum.SortOrder.LayoutOrder
                     });
-                    
+
                     Items.Keybinds = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = themes.preset.text_color;
@@ -2177,12 +2130,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.Keybinds;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Items.Activity = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = themes.preset.text_color;
@@ -2198,17 +2151,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.Activity;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingBottom = dim(0, 7);
                         Parent = Items.Activity
                     });
-                    
+
                     Items.ActivityLine = Library:Create( "Frame" , {
                         Parent = Items.Keybind_List;
                         Name = "\0";
@@ -2218,9 +2171,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(204, 204, 204)
                     });
-                -- 
 
-                -- Watermark
                     Items.Watermark = Library:Create( "Frame" , {
                         Parent = Library.Items;
                         Name = "\0";
@@ -2237,7 +2188,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         LineJoinMode = Enum.LineJoinMode.Miter;
                         Parent = Items.Watermark
                     }); Library:Themify(stroke, "outline", "Color")
-                    
+
                     Items.Holder = Library:Create( "Frame" , {
                         Parent = Items.Watermark;
                         Name = "\0";
@@ -2247,13 +2198,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local grad = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Holder;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     });  Library:SaveGradient(grad, "Selected");
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.Watermark;
@@ -2262,13 +2213,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     }); Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.Watermark;
                         Name = "\0";
@@ -2278,7 +2229,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     }); Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.WatermarkTitle = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = rgb(239, 239, 239);
@@ -2294,12 +2245,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.WatermarkTitle;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingTop = dim(0, 5);
                         PaddingBottom = dim(0, 2);
@@ -2307,7 +2258,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         PaddingRight = dim(0, 5);
                         PaddingLeft = dim(0, 5)
                     });
-                    
+
                     Library:Create( "ImageLabel" , {
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Items.Watermark;
@@ -2318,15 +2269,14 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                --
+
             end
 
-            do -- Other
+            do
                 Library:Draggify(Items.Window, nil, 29)
                 Library:Draggify(Items.TabBar, Items.Window, 29)
                 Library:Resizify(Items.Window)
 
-                -- on-screen menu button (the Menu Bind keybind cannot be pressed on a phone)
                 local ButtonSize = IsMobile and 40 or 32
                 Items.MenuButton = Library:Create( "TextButton" , {
                     Parent = Library.Items;
@@ -2356,7 +2306,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     end
                 end)
 
-                -- keep the window on screen when the viewport changes (rotation, resize, split screen)
                 local function Refit()
                     local vp = Viewport()
                     local Size = Library:FitSize(Items.Window.Size)
@@ -2373,33 +2322,32 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             Cfg.IsOpen = true
 
-            -- ToggleMenu(true/false) sets it, ToggleMenu() flips it
-            function Cfg.ToggleMenu(bool) 
-                if bool == nil then 
-                    bool = not Cfg.IsOpen 
-                end 
+            function Cfg.ToggleMenu(bool)
+                if bool == nil then
+                    bool = not Cfg.IsOpen
+                end
 
-                if not Library.FadeMenu then -- default: instant, no per-object work
-                    if not bool then 
+                if not Library.FadeMenu then
+                    if not bool then
                         Library:CloseElement()
-                    end 
+                    end
 
                     Cfg.IsOpen = bool
                     Items.Window.Visible = bool
 
-                    return 
-                end 
+                    return
+                end
 
-                if Cfg.Tweening then 
-                    return 
-                end 
+                if Cfg.Tweening then
+                    return
+                end
 
-                Cfg.Tweening = true 
+                Cfg.Tweening = true
                 Cfg.IsOpen = bool
 
-                if bool then 
+                if bool then
                     Items.Window.Visible = true
-                else 
+                else
                     Library:CloseElement()
                 end
 
@@ -2410,8 +2358,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 for _,obj in Children do
                     local Index = Library:GetTransparency(obj)
 
-                    if not Index then 
-                        continue 
+                    if not Index then
+                        continue
                     end
 
                     if type(Index) == "table" then
@@ -2428,12 +2376,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Items.Window.Visible = bool
                 end
 
-                if Tween then 
+                if Tween then
                     Tween.Completed:Once(Finish)
-                else 
+                else
                     Finish()
                 end
-            end 
+            end
 
             function Cfg.ToggleMenuButton(bool)
                 Items.MenuButton.Visible = bool
@@ -2443,9 +2391,9 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Items.Brand.Text = text
             end
 
-            function Cfg.ToggleWatermark(bool) 
+            function Cfg.ToggleWatermark(bool)
                 Items.Watermark.Visible = bool
-            end 
+            end
 
             function Cfg.ChangeWatermarkTitle(text)
                 Items.WatermarkTitle.Text = text
@@ -2457,7 +2405,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 end
             end
 
-            function Cfg.ToggleStatus(bool) 
+            function Cfg.ToggleStatus(bool)
                 Items.Activity.Visible = bool
                 Items.ActivityLine.Visible = bool
             end
@@ -2465,18 +2413,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             function Cfg.ToggleKeybindList(bool)
                 Items.Keybind_List.Visible = bool
             end
-            
+
             return setmetatable(Cfg, Library)
-        end 
+        end
 
         function Library:Tab(properties)
             local Cfg = {
-                Name = properties.name or properties.Name or "visuals"; 
+                Name = properties.name or properties.Name or "visuals";
                 Items = {};
             }
 
-            local Items = Cfg.Items; do 
-                -- Tab buttons 
+            local Items = Cfg.Items; do
+
                     Items.Button = Library:Create( "TextButton" , {
                         Parent = self.Items.Buttons;
                         Name = "\0";
@@ -2488,7 +2436,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutoButtonColor = false;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.Background = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = themes.preset.text_color;
@@ -2503,18 +2451,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = themes.preset.tab_background
                     });	Library:Themify(Items.Background, "tab_background", "BackgroundColor3")
-                    
+
                     Items.TextPadding = Library:Create( "UIPadding" , {
                         Parent = Items.Background;
                         PaddingRight = dim(0, 6);
                         PaddingLeft = dim(0, 5)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.Background;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Items.Fill = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
@@ -2527,24 +2475,22 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Fill, "gradient", "BackgroundColor3")
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Button;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Items.UIStroke = Library:Create( "UIStroke" , {
                         Color = themes.preset.outline;
                         LineJoinMode = Enum.LineJoinMode.Miter;
                         Parent = Items.Button;
                         ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                     });	Library:Themify(Items.UIStroke, "outline", "Color");
-                -- 
 
-                -- Page directory 
                     Items.Page = Library:Create( "Frame" , {
-                        Parent = Library.Other; -- self.Items.PageHolder
+                        Parent = Library.Other;
                         Name = "\0";
                         Visible = false;
                         BackgroundTransparency = 1;
@@ -2554,7 +2500,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIListLayout" , {
                         FillDirection = Enum.FillDirection.Horizontal;
                         HorizontalFlex = Enum.UIFlexAlignment.Fill;
@@ -2563,7 +2509,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         SortOrder = Enum.SortOrder.LayoutOrder;
                         VerticalFlex = Enum.UIFlexAlignment.Fill
                     });
-                    
+
                     Items.Left = Library:Create( "Frame" , {
                         Parent = Items.Page;
                         BackgroundTransparency = 1;
@@ -2573,13 +2519,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Left;
                         Padding = dim(0, 4);
                         SortOrder = Enum.SortOrder.LayoutOrder
                     });
-                    
+
                     Items.Right = Library:Create( "Frame" , {
                         Parent = Items.Page;
                         BackgroundTransparency = 1;
@@ -2589,18 +2535,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Right;
                         Padding = dim(0, 4);
                         SortOrder = Enum.SortOrder.LayoutOrder;
                     });
-                -- 
-            end 
 
-            function Cfg.OpenTab() 
+            end
+
+            function Cfg.OpenTab()
                 local Tab = self.TabInfo
-                
+
                 if Tab then
                     Library:Tween(Tab.Fill, {BackgroundTransparency = 1})
                     Library:Tween(Tab.Background, {BackgroundTransparency = 0})
@@ -2619,11 +2565,9 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Library:Tween(self.Items.Fade, {BackgroundTransparency = 1})
                     Library:Tween(self.Items.FadeGradient, {BackgroundTransparency = 1})
 
-                    self.Items.Fade.BackgroundTransparency = 0 
+                    self.Items.Fade.BackgroundTransparency = 0
                     self.Items.FadeGradient.BackgroundTransparency = 0
-                end 
-
-                
+                end
 
                 self.TabInfo = Cfg.Items
             end
@@ -2647,7 +2591,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Items = {};
 
                 Selected;
-            }   
+            }
 
             local Colors = {
                 ["Neutral"] = themes.preset.text_color;
@@ -2658,7 +2602,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             self.Items.Left:Destroy()
             self.Items.Right:Destroy()
 
-            local Items = Cfg.Items; do 
+            local Items = Cfg.Items; do
                 Library:Create( "UIListLayout" , {
                     FillDirection = Enum.FillDirection.Horizontal;
                     HorizontalFlex = Enum.UIFlexAlignment.Fill;
@@ -2667,7 +2611,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     SortOrder = Enum.SortOrder.LayoutOrder;
                     VerticalFlex = Enum.UIFlexAlignment.Fill
                 });
-                
+
                 Items.Column = Library:Create( "Frame" , {
                     Parent = self.Items.Page;
                     BackgroundTransparency = 1;
@@ -2677,13 +2621,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIListLayout" , {
                     Parent = Items.Column;
                     Padding = dim(0, 4);
                     SortOrder = Enum.SortOrder.LayoutOrder
                 });
-                
+
                 Items.Outline = Library:Create( "Frame" , {
                     Name = "\0";
                     Parent = Items.Column;
@@ -2692,7 +2636,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 }); Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                
+
                 Items.PriorityHolder = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -2702,7 +2646,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 }); Library:Themify(Items.PriorityHolder, "outline", "BackgroundColor3")
-                
+
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.PriorityHolder;
                     Name = "\0";
@@ -2712,7 +2656,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.inline
                 }); Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                
+
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
                     Name = "\0";
@@ -2722,13 +2666,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Background;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Library:Create( "UIListLayout" , {
                     FillDirection = Enum.FillDirection.Horizontal;
                     HorizontalFlex = Enum.UIFlexAlignment.Fill;
@@ -2736,7 +2680,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     SortOrder = Enum.SortOrder.LayoutOrder;
                     VerticalFlex = Enum.UIFlexAlignment.Fill
                 });
-                
+
                 Items.UITitle = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -2752,12 +2696,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.UITitle;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Items.UITitle = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -2773,12 +2717,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.UITitle;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Items.UITitle = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -2794,12 +2738,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.UITitle;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Items.ScrollingFrame = Library:Create( "ScrollingFrame" , {
                     ScrollBarImageColor3 = rgb(45, 108, 168);
                     MidImage = "rbxassetid://74268315755026";
@@ -2817,12 +2761,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     CanvasSize = dim2(0, 0, 0, 0)
                 });
-                
+
                 Library:Create( "UIListLayout" , {
                     Parent = Items.ScrollingFrame;
                     SortOrder = Enum.SortOrder.LayoutOrder
                 });
-                
+
                 Items.Refresh = Library:Create( "TextButton" , {
                     Active = false;
                     BorderColor3 = rgb(0, 0, 0);
@@ -2835,7 +2779,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 }); Library:Themify(Items.Refresh, "outline", "BackgroundColor3")
-                
+
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Refresh;
                     Name = "\0";
@@ -2845,7 +2789,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.inline
                 }); Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                
+
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
                     Name = "\0";
@@ -2855,13 +2799,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Background;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Items.Name = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     TextColor3 = themes.preset.text_color;
@@ -2878,16 +2822,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     Parent = Items.Name
                 });
-                
+
                 Items.Holder = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Outline;
@@ -2902,7 +2846,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Active = true;
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Holder;
-                    Name = "\0";    
+                    Name = "\0";
                     Selectable = false;
                     Position = dim2(0, 5, 0, 0);
                     Size = dim2(1, 0, 1, 0);
@@ -2917,7 +2861,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     ZIndex = 2;
                     PlaceholderText = "Search Here";
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Search;
                     LineJoinMode = Enum.LineJoinMode.Miter
@@ -2932,7 +2876,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.inline
                 }); Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                
+
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
                     Name = "\0";
@@ -2942,13 +2886,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Background;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
-                }); Library:SaveGradient(gradient, "Selected");             
-                
+                }); Library:SaveGradient(gradient, "Selected");
+
                 Items.PlayerSelection = Library:Create( "Frame" , {
                     Name = "\0";
                     Parent = Items.Column;
@@ -2957,7 +2901,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 }); Library:Themify(Items.PlayerSelection, "outline", "BackgroundColor3");
-                
+
                 Items.ImageProfile = Library:Create( "ImageLabel" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.PlayerSelection;
@@ -2970,7 +2914,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Elements = Library:Create( "Frame" , {
                     Parent = Items.PlayerSelection;
                     Name = "\0";
@@ -2992,7 +2936,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Padding = dim(0, 3);
                     SortOrder = Enum.SortOrder.LayoutOrder
                 });
-                
+
                 Items.Elements = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
                     AnchorPoint = vec2(1, 0);
@@ -3007,17 +2951,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                 local Parent = setmetatable(Cfg, Library)
                 Items.PriorityDropdown = Parent:Dropdown({Name = "Priority", Options = {"Friendly", "Enemy", "Neutral"}, Callback = function(option)
-                    if Cfg.ModifyPriority then 
+                    if Cfg.ModifyPriority then
                         Cfg.ModifyPriority(option)
                     end
                 end})
-                
+
                 Library:Create( "UIListLayout" , {
                     Parent = Items.Elements;
                     Padding = dim(0, 3);
                     SortOrder = Enum.SortOrder.LayoutOrder
                 });
-            end     
+            end
 
             function Cfg.AddPlayer(player)
                 local SeperateData = {}
@@ -3035,13 +2979,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = SeperateData.Background;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Library:Create( "UIListLayout" , {
                     FillDirection = Enum.FillDirection.Horizontal;
                     HorizontalFlex = Enum.UIFlexAlignment.Fill;
@@ -3049,7 +2993,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     SortOrder = Enum.SortOrder.LayoutOrder;
                     VerticalFlex = Enum.UIFlexAlignment.Fill
                 });
-                
+
                 SeperateData.Name = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -3066,17 +3010,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 }); Library:Themify(SeperateData.Name, "accent", "TextColor3");
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = SeperateData.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingLeft = dim(0, 4);
                     Parent = SeperateData.Name
                 });
-                
+
                 SeperateData.UserId = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -3092,12 +3036,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 }); Library:Themify(SeperateData.UserId, "accent", "TextColor3");
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = SeperateData.UserId;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 SeperateData.Priority = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -3114,28 +3058,28 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = SeperateData.Priority;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingRight = dim(0, 8);
                     Parent = SeperateData.Priority
-                });               
-                
+                });
+
                 SeperateData.Background.MouseButton1Click:Connect(function()
-                    if SeperateData.Priority.Text == "LocalPlayer" then 
+                    if SeperateData.Priority.Text == "LocalPlayer" then
                         return
-                    end 
+                    end
 
                     local Old = Cfg.Selected
 
                     if Old then
                         Old.Name.TextColor3 = themes.preset.text_color
                         Old.UserId.TextColor3 = themes.preset.text_color
-                    end     
+                    end
 
                     SeperateData.Name.TextColor3 = themes.preset.accent
                     SeperateData.UserId.TextColor3 = themes.preset.accent
@@ -3154,29 +3098,29 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 end)
 
                 Cfg.Players[player.Name] = SeperateData
-            end 
-            
+            end
+
             function Cfg.ModifyPriority(Priority, Items)
                 local Path = Items or Cfg.Selected
                 if Path then
                     Path.Priority.Text = Priority
                     Path.Priority.TextColor3 = Colors[Priority]
                 end
-            end 
+            end
 
             function Cfg.GetPriority(Player)
                 return Cfg.Players[Player].Priority.Text;
-            end     
+            end
 
-            for _,player in Players:GetPlayers() do 
+            for _,player in Players:GetPlayers() do
                 Cfg.AddPlayer(player)
             end
 
             Items.Refresh.MouseButton1Click:Connect(function()
                 for _,player in Players:GetPlayers() do
-                    if player == Players.LocalPlayer then 
-                        continue 
-                    end 
+                    if player == Players.LocalPlayer then
+                        continue
+                    end
 
                     Cfg.ModifyPriority("Neutral", Cfg.Players[player.Name])
                 end
@@ -3185,33 +3129,31 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             Items.Search:GetPropertyChangedSignal("Text"):Connect(function()
                 local Text = Items.Search.Text
 
-                for _,player in Players:GetPlayers() do 
+                for _,player in Players:GetPlayers() do
                     local Path = Cfg.Players[player.Name] and Cfg.Players[player.Name].Background
 
                     if not Path then
-                        return 
-                    end 
+                        return
+                    end
 
-                    if string.match(string.lower(player.Name), string.lower(Text)) then 
-                        Path.Visible = true 
-                    else 
+                    if string.match(string.lower(player.Name), string.lower(Text)) then
+                        Path.Visible = true
+                    else
                         Path.Visible = false
                     end
-                end 
+                end
             end)
 
             return setmetatable(Cfg, Library)
-        end 
+        end
 
         function Library:MultiSection(properties)
             local Cfg = {
-                Tabs = properties.Tabs or {"1", "2", "3"}; 
+                Tabs = properties.Tabs or {"1", "2", "3"};
                 Side = properties.side or properties.Side or "Left";
 
-                -- Fill settings 
                 Size = properties.size or properties.Size or nil;
-                
-                -- Other
+
                 Items = {};
                 Store = {};
 
@@ -3229,7 +3171,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Section, "outline", "BackgroundColor3")
 
-                -- Tab buttons 
                     Items.TabButtons = Library:Create( "Frame" , {
                         Parent = Items.Section;
                         Name = "\0";
@@ -3240,7 +3181,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Name = "\0";
                         ZIndex = 2;
@@ -3250,13 +3191,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         Name = "\0";
@@ -3273,7 +3214,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Parent = Items.TabButtons;
                         Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                     }); Library:SaveGradient(gradient, "Deselected");
-                    
+
                     Items.Buttons = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
                         BackgroundTransparency = 1;
@@ -3284,19 +3225,19 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Buttons;
                         FillDirection = Enum.FillDirection.Horizontal;
                         SortOrder = Enum.SortOrder.LayoutOrder;
                         Padding = dim(0, -1);
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         Parent = Items.Buttons;
                         PaddingTop = dim(0, 3)
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(0, 1);
@@ -3308,7 +3249,6 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                --
 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Section;
@@ -3342,18 +3282,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Gradient;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingBottom = dim(0, 5);
                     Parent = Items.Inline
                 });
-                
+
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Name = "\0";
@@ -3363,13 +3303,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.accent
                 });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                
+
                 Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Accent;
                     Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                 });
-                
+
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Name = "\0";
@@ -3383,11 +3323,11 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Library:Create( "UIStroke" , {
                     Parent = Items.UITitle;
                     LineJoinMode = Enum.LineJoinMode.Miter
-                });  
-                
+                });
+
                 Items.Elements = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
-                    Parent = Items.Inline; -- SubItems.Inline
+                    Parent = Items.Inline;
                     Name = "\0";
                     Visible = true;
                     BackgroundTransparency = 1;
@@ -3396,7 +3336,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.Y;
                     BackgroundColor3 = rgb(255, 255, 255)
-                });	Library:Themify(Items.Elements, "text_outline", "BackgroundColor3")   
+                });	Library:Themify(Items.Elements, "text_outline", "BackgroundColor3")
 
                 Library:Create( "UIListLayout" , {
                     Parent = Items.Elements;
@@ -3423,7 +3363,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BackgroundTransparency = 1;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });	Library:Themify(Items.ScrollingFrame, "accent", "ScrollBarImageColor3")
-                
+
                 Items.ScrollingLine = Library:Create( "Frame" , {
                     Visible = false;
                     BorderColor3 = rgb(0, 0, 0);
@@ -3435,28 +3375,28 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.ScrollingLine, "outline", "BackgroundColor3")
-                
+
                 Items.Elements:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                    if Items.ScrollingFrame.AbsoluteSize.Y < Items.Elements.AbsoluteSize.Y then 
-                        Items.ScrollingLine.Visible = true 
+                    if Items.ScrollingFrame.AbsoluteSize.Y < Items.Elements.AbsoluteSize.Y then
+                        Items.ScrollingLine.Visible = true
                         Library:Tween(Items.ScrollingFrame, {ScrollBarThickness = 2})
                         Library:Tween(Items.Elements, {Size = dim2(1, -14, 0, 0)})
                     else
                         Items.ScrollingLine.Visible = false
                         Library:Tween(Items.ScrollingFrame, {ScrollBarThickness = 0})
                         Library:Tween(Items.Elements, {Size = dim2(1, -10, 0, 0)})
-                    end     
+                    end
                 end)
-                
+
                 Items.Elements.Parent = Items.ScrollingFrame
                 Items.Elements.Position = dim2(0, 6, 0, 6);
             end;
 
-            for _,tab in Cfg.Tabs do 
+            for _,tab in Cfg.Tabs do
                 local Data = {Items = {}}
 
-                local SubItems = Data.Items; do 
-                    -- Tab buttons 
+                local SubItems = Data.Items; do
+
                         SubItems.Button = Library:Create( "TextButton" , {
                             Parent = Items.Buttons;
                             Name = "\0";
@@ -3469,7 +3409,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             AutoButtonColor = false;
                             BackgroundColor3 = rgb(255, 255, 255)
                         });
-                        
+
                         SubItems.Background = Library:Create( "TextLabel" , {
                             FontFace = Library.Font;
                             TextColor3 = themes.preset.text_color;
@@ -3485,18 +3425,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             TextSize = 12;
                             BackgroundColor3 = themes.preset.tab_background
                         });	Library:Themify(SubItems.Background, "tab_background", "BackgroundColor3")
-                        
+
                         SubItems.TextPadding = Library:Create( "UIPadding" , {
                             Parent = SubItems.Background;
                             PaddingRight = dim(0, 6);
                             PaddingLeft = dim(0, 5)
                         });
-                        
+
                         Library:Create( "UIStroke" , {
                             Parent = SubItems.Background;
                             LineJoinMode = Enum.LineJoinMode.Miter
                         });
-                        
+
                         SubItems.Fill = Library:Create( "Frame" , {
                             BorderColor3 = rgb(0, 0, 0);
                             AnchorPoint = vec2(0, 1);
@@ -3509,25 +3449,23 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             BackgroundColor3 = themes.preset.gradient
                         });	Library:Themify(SubItems.Fill, "gradient", "BackgroundColor3")
-                        
+
                         local gradient = Library:Create( "UIGradient" , {
                             Rotation = 90;
                             Parent = SubItems.Button;
                             Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                         });  Library:SaveGradient(gradient, "Selected");
-                        
+
                         SubItems.UIStroke = Library:Create( "UIStroke" , {
                             Color = themes.preset.outline;
                             LineJoinMode = Enum.LineJoinMode.Miter;
                             Parent = SubItems.Button;
                             ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                         });	Library:Themify(SubItems.UIStroke, "outline", "Color");
-                    -- 
-                        
-                    -- Page directory  
+
                         SubItems.Elements = Library:Create( "Frame" , {
                             BorderColor3 = rgb(0, 0, 0);
-                            Parent = Library.Other; -- SubItems.Inline
+                            Parent = Library.Other;
                             Name = "\0";
                             Visible = false;
                             BackgroundTransparency = 1;
@@ -3536,25 +3474,25 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             AutomaticSize = Enum.AutomaticSize.Y;
                             BackgroundColor3 = rgb(255, 255, 255)
-                        });	Library:Themify(SubItems.Elements, "text_outline", "BackgroundColor3")   
+                        });	Library:Themify(SubItems.Elements, "text_outline", "BackgroundColor3")
 
                         Library:Create( "UIListLayout" , {
                             Parent = SubItems.Elements;
                             Padding = dim(0, 4);
                             SortOrder = Enum.SortOrder.LayoutOrder
                         });
-                    --
-                end 
 
-                function Data.OpenTab() 
+                end
+
+                function Data.OpenTab()
                     local Cache = Cfg.TabInfo
-                    
+
                     if Cache then
-                        Items.Fade.BackgroundTransparency = 0 
+                        Items.Fade.BackgroundTransparency = 0
                         Library:Tween(Items.Fade, {BackgroundTransparency = 1})
                         Library:Tween(Cache.Fill, {BackgroundTransparency = 1})
                         Library:Tween(Cache.Background, {BackgroundTransparency = 0})
-                        
+
                         Cache.Elements.Visible = false
                         Cache.Elements.Parent = Library.Other
                     end
@@ -3564,14 +3502,14 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                     SubItems.Elements.Parent = Items.Elements
                     SubItems.Elements.Visible = true
-                    
+
                     Cfg.TabInfo = SubItems
                 end
-                
+
                 SubItems.Button.MouseButton1Down:Connect(function()
                     Data.OpenTab()
                 end)
-    
+
                 if not Cfg.TabInfo then
                     SubItems.Fill.Size = dim2(1, -2, 0, 1);
                     SubItems.TextPadding.PaddingRight = dim(0, 8);
@@ -3582,20 +3520,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             end
 
             return unpack(Cfg.Store)
-        end 
-        
+        end
+
         function Library:Section(properties)
             local Cfg = {
-                Name = properties.name or properties.Name or "Section"; 
+                Name = properties.name or properties.Name or "Section";
                 Side = properties.side or properties.Side or "Left";
 
-                -- Fill settings 
                 Size = properties.size or properties.Size or nil;
-                
-                -- Other
+
                 Items = {};
             };
-            
+
             local Items = Cfg.Items; do
                 Items.Section = Library:Create( "Frame" , {
                     Parent = self.Items[Cfg.Side];
@@ -3606,7 +3542,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     AutomaticSize = Cfg.Size and Enum.AutomaticSize.None or Enum.AutomaticSize.Y;
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Section, "outline", "BackgroundColor3")
-                
+
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Size = dim2(1, -2, Cfg.Size and 1 or 0, -4);
@@ -3627,13 +3563,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Gradient;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Items.Elements = Library:Create( "Frame" , {
                     BorderColor3 = rgb(0, 0, 0);
                     Parent = Items.Inline;
@@ -3645,8 +3581,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     AutomaticSize = Enum.AutomaticSize.Y;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
-                if Cfg.Size then 
+
+                if Cfg.Size then
                     Items.ScrollingFrame = Library:Create( "ScrollingFrame" , {
                         Active = true;
                         ScrollingEnabled = true;
@@ -3666,7 +3602,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BackgroundTransparency = 1;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });	Library:Themify(Items.ScrollingFrame, "accent", "ScrollBarImageColor3")
-                    
+
                     Items.ScrollingLine = Library:Create( "Frame" , {
                         Visible = false;
                         BorderColor3 = rgb(0, 0, 0);
@@ -3678,34 +3614,34 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.ScrollingLine, "outline", "BackgroundColor3")
-                    
+
                     Items.Elements:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                        if Items.ScrollingFrame.AbsoluteSize.Y < Items.Elements.AbsoluteSize.Y then 
-                            Items.ScrollingLine.Visible = true 
+                        if Items.ScrollingFrame.AbsoluteSize.Y < Items.Elements.AbsoluteSize.Y then
+                            Items.ScrollingLine.Visible = true
                             Library:Tween(Items.ScrollingFrame, {ScrollBarThickness = 2})
                             Library:Tween(Items.Elements, {Size = dim2(1, -14, 0, 0)})
                         else
                             Items.ScrollingLine.Visible = false
                             Library:Tween(Items.ScrollingFrame, {ScrollBarThickness = 0})
                             Library:Tween(Items.Elements, {Size = dim2(1, -10, 0, 0)})
-                        end     
+                        end
                     end)
 
                     Items.Elements.Parent = Items.ScrollingFrame
                     Items.Elements.Position = dim2(0, 6, 0, 0);
-                end 
+                end
 
                 Library:Create( "UIListLayout" , {
                     Parent = Items.Elements;
                     Padding = dim(0, 4);
                     SortOrder = Enum.SortOrder.LayoutOrder
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingBottom = dim(0, 5);
                     Parent = Items.Inline
                 });
-                
+
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Name = "\0";
@@ -3715,13 +3651,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.accent
                 });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                
+
                 Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Accent;
                     Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                 });
-                
+
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Items.Section;
                     Name = "\0";
@@ -3731,7 +3667,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                
+
                 Items.UITitle = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     TextColor3 = themes.preset.text_color;
@@ -3746,16 +3682,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });	Library:Themify(Items.UITitle, "text_outline", "BackgroundColor3")
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.UITitle;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingBottom = dim(0, 1);
                     Parent = Items.Section
-                });                
+                });
 
                 Items.Accent.Visible = false
 
@@ -3793,23 +3729,22 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             end;
 
             return setmetatable(Cfg, Library)
-        end  
+        end
 
-        function Library:Toggle(properties) 
+        function Library:Toggle(properties)
             local Cfg = {
                 Name = properties.Name or "Toggle";
                 Flag = properties.Flag or properties.Name or "Toggle";
                 Enabled = properties.Default or false;
                 Callback = properties.Callback or function() end;
 
-                -- Sub / Group Section
                 Folding = properties.Folding or false;
                 Collapsable = properties.Collapsing or true;
 
                 Items = {};
             }
 
-            local Items = Cfg.Items; do 
+            local Items = Cfg.Items; do
                 Items.Object = Library:Create( "TextButton" , {
                     FontFace = Library.Font;
                     TextColor3 = rgb(0, 0, 0);
@@ -3843,7 +3778,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BackgroundColor3 = themes.preset.accent
                 }); Library:Themify(Items.Accent, "accent", "BackgroundColor3")
                 Library:Themify(Items.Accent, "inline", "BackgroundColor3")
-                Items.Accent.BackgroundColor3 = themes.preset.inline 
+                Items.Accent.BackgroundColor3 = themes.preset.inline
 
                 Library:Create( "UIGradient" , {
                     Rotation = 90;
@@ -3865,7 +3800,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
@@ -3880,17 +3815,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIListLayout" , {
                     Parent = Items.Components;
                     FillDirection = Enum.FillDirection.Horizontal;
                     SortOrder = Enum.SortOrder.LayoutOrder;
                     HorizontalAlignment = Enum.HorizontalAlignment.Right;
                     Padding = dim(0, 4)
-                }); 
+                });
 
-                if Cfg.Folding then 
-                    -- Object
+                if Cfg.Folding then
+
                         Items.ArrowHolder = Library:Create( "Frame" , {
                             Parent = Items.Components;
                             BackgroundTransparency = 1;
@@ -3900,7 +3835,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             BackgroundColor3 = rgb(255, 255, 255)
                         });
-                        
+
                         Items.Arrow = Library:Create( "ImageLabel" , {
                             ScaleType = Enum.ScaleType.Fit;
                             BorderColor3 = rgb(0, 0, 0);
@@ -3913,9 +3848,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             BackgroundColor3 = rgb(255, 255, 255)
                         });
-                    --          
-                    
-                    -- Elements
+
                         Items.Group = Library:Create( "Frame" , {
                             LayoutOrder = 2;
                             BorderColor3 = rgb(0, 0, 0);
@@ -3939,8 +3872,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             ZIndex = 5;
                             BorderSizePixel = 0;
                             BackgroundColor3 = rgb(40,40,40)
-                        });	Library:Themify(Items.Fade, "gradient", "BackgroundColor3")  
-                        
+                        });	Library:Themify(Items.Fade, "gradient", "BackgroundColor3")
+
                         Items.GroupElements = Library:Create( "Frame" , {
                             Parent = Items.Group;
                             Name = "\0";
@@ -3951,18 +3884,18 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             AutomaticSize = Enum.AutomaticSize.Y;
                             BackgroundColor3 = rgb(255, 255, 255)
                         });
-                        
+
                         Library:Create( "UIListLayout" , {
                             Parent = Items.GroupElements;
                             Padding = dim(0, 4);
                             SortOrder = Enum.SortOrder.LayoutOrder
                         });
-                        
+
                         Library:Create( "UIPadding" , {
                             PaddingLeft = dim(0, 9);
                             Parent = Items.GroupElements
                         });
-                        
+
                         Items.GroupLine = Library:Create( "Frame" , {
                             Parent = Items.Group;
                             Name = "\0";
@@ -3972,33 +3905,33 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                             BorderSizePixel = 0;
                             BackgroundColor3 = themes.preset.outline
                         });	Library:Themify(Items.GroupLine, "outline", "BackgroundColor3")
-                        
+
                         Library:Create( "UIGradient" , {
                             Rotation = 90;
                             Transparency = numseq{numkey(0, 1), numkey(0.05, 0), numkey(0.5, 0.018750011920928955), numkey(0.95, 0), numkey(1, 1)};
                             Parent = Items.GroupLine
-                        });                
-                    -- 
-                end 
+                        });
+
+                end
             end;
-            
+
             function Cfg.Set(bool)
                 Cfg.Callback(bool)
 
                 Library:Tween(Items.Accent, {BackgroundColor3 = bool and themes.preset.accent or themes.preset.inline})
-                
+
                 Flags[Cfg.Flag] = bool
-                
+
                 if Cfg.Folding then
                     Items.Group.Visible = bool
                     Items.Group.Parent = bool and (self.Items.GroupElements or self.Items.Elements) or Library.Other
                     Items.Fade.BackgroundTransparency = 0
-                    
+
                     Library:Tween(Items.Arrow or Items.Arrow, {Rotation = bool and 180 or 0})
                     Library:Tween(Items.Fade, {BackgroundTransparency = 1})
-                end 
-            end 
-            
+                end
+            end
+
             Items.Object.MouseButton1Click:Connect(function()
                 Cfg.Enabled = not Cfg.Enabled
                 Cfg.Set(Cfg.Enabled)
@@ -4009,25 +3942,23 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             ConfigFlags[Cfg.Flag] = Cfg.Set
 
             return setmetatable(Cfg, Library)
-        end 
-        
-        function Library:Slider(properties) 
+        end
+
+        function Library:Slider(properties)
             local Cfg = {
                 Name = properties.Name,
                 Suffix = properties.Suffix or "",
                 Flag = properties.Flag or properties.Name or "Slider",
-                Callback = properties.Callback or function() end, 
+                Callback = properties.Callback or function() end,
 
-                -- Value Settings
                 Min = properties.Min or 0,
                 Max = properties.Max or 100,
                 Intervals = properties.Decimal or 1,
-                Value = properties.Default or 10, 
+                Value = properties.Default or 10,
 
-                -- Other
                 Dragging = false,
                 Items = {}
-            } 
+            }
 
             local Items = Cfg.Items; do
                 Items.Slider = Library:Create( "TextButton" , {
@@ -4043,7 +3974,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 14;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Outline = Library:Create( "TextButton" , {
                     Parent = Items.Slider;
                     Text = "";
@@ -4055,7 +3986,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                
+
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -4065,13 +3996,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.accent
                 });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                
+
                 Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Accent;
                     Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                 });
-                
+
                 Items.Value = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -4087,17 +4018,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Value;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     Parent = Items.Value;
                     PaddingTop = dim(0, -1)
                 });
-                
+
                 Items.Name = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     TextColor3 = themes.preset.text_color;
@@ -4112,12 +4043,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Items.Components = Library:Create( "Frame" , {
                     Parent = Items.Slider;
                     Name = "\0";
@@ -4127,7 +4058,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIListLayout" , {
                     FillDirection = Enum.FillDirection.Horizontal;
                     HorizontalAlignment = Enum.HorizontalAlignment.Right;
@@ -4135,7 +4066,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Padding = dim(0, 4);
                     SortOrder = Enum.SortOrder.LayoutOrder
                 });
-                
+
                 Items.Minus = Library:Create( "ImageButton" , {
                     ScaleType = Enum.ScaleType.Fit;
                     AutoButtonColor = false;
@@ -4148,7 +4079,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Plus = Library:Create( "ImageButton" , {
                     ScaleType = Enum.ScaleType.Fit;
                     AutoButtonColor = false;
@@ -4161,7 +4092,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Interval = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
                     FontFace = Library.Font;
@@ -4177,17 +4108,17 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Interval;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     Parent = Items.Interval;
                     PaddingTop = dim(0, -1)
-                });                          
-            end 
+                });
+            end
 
             function Cfg.Set(value)
                 Cfg.Value = math.clamp(Library:Round(value, Cfg.Intervals), Cfg.Min, Cfg.Max)
@@ -4198,7 +4129,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Flags[Cfg.Flag] = Cfg.Value
                 Cfg.Callback(Flags[Cfg.Flag])
             end
-            
+
             Items.Outline.InputBegan:Connect(function(input)
                 if IsPress(input) then
                     Cfg.Dragging = true
@@ -4235,16 +4166,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 if IsPress(input) and Cfg.Dragging then
                     Cfg.Dragging = false
                     Library:LockScroll(false)
-                end 
+                end
             end)
 
             Cfg.Set(Cfg.Value)
             ConfigFlags[Cfg.Flag] = Cfg.Set
 
             return setmetatable(Cfg, Library)
-        end 
+        end
 
-        function Library:Dropdown(properties) 
+        function Library:Dropdown(properties)
             local Cfg = {
                 Name = properties.Name or nil;
                 Flag = properties.Flag or properties.Name or "Dropdown";
@@ -4253,20 +4184,19 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Multi = properties.Multi or false;
                 Scrolling = properties.Scrolling or false;
 
-                -- Ignore these 
                 Open = false;
                 OptionInstances = {};
                 MultiItems = {};
                 Items = {};
                 Tweening = false;
                 Ignore = properties.Ignore or false;
-            }   
+            }
 
             Cfg.Default = properties.Default or (Cfg.Multi and {Cfg.Items[1]}) or Cfg.Items[1] or "None"
             Flags[Cfg.Flag] = Cfg.Default
-            
-            local Items = Cfg.Items; do 
-                -- Element
+
+            local Items = Cfg.Items; do
+
                     Items.Dropdown = Library:Create( "TextButton" , {
                         FontFace = Library.Font;
                         TextColor3 = rgb(0, 0, 0);
@@ -4381,9 +4311,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Parent = Items.Name;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                -- 
-                
-                -- Element Holder
+
                     Items.DropdownElements = Library:Create( "Frame" , {
                         Parent = Library.Other;
                         Size = dim2(0, 0, 0, 0);
@@ -4394,7 +4322,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.Y;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.DropdownElements, "outline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.DropdownElements;
                         Name = "\0";
@@ -4404,7 +4332,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                    
+
                     Items.DropdownHolder = Library:Create( "Frame" , {
                         Parent = Items.Inline;
                         Name = "\0";
@@ -4414,19 +4342,19 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.DropdownHolder;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.DropdownHolder;
                         SortOrder = Enum.SortOrder.LayoutOrder
-                    });                
-                -- 
-            end 
+                    });
+
+            end
 
             function Cfg.RenderOption(text)
                 local Button = Library:Create( "TextButton" , {
@@ -4445,50 +4373,48 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Button;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingTop = dim(0, 3);
                     PaddingBottom = dim(0, 3);
                     Parent = Button;
                     PaddingRight = dim(0, 3);
                     PaddingLeft = dim(0, 3)
-                });          
+                });
 
                 table.insert(Cfg.OptionInstances, Button)
 
                 return Button
             end
-            
+
             function Cfg.SetVisible(bool)
-                if Library.OpenElement ~= Cfg then 
+                if Library.OpenElement ~= Cfg then
                     Library:CloseElement()
                 end
 
                 Items.DropdownElements.Position = dim2(0, Items.Outline.AbsolutePosition.X, 0, Items.Outline.AbsolutePosition.Y + 80)
 				Items.DropdownElements.Size = dim_offset(Items.Outline.AbsoluteSize.X + 1, 0)
-                Items.DropdownElements.Visible = bool 
-                Items.DropdownElements.Parent = bool and Library.Items or Library.Other; 
+                Items.DropdownElements.Visible = bool
+                Items.DropdownElements.Parent = bool and Library.Items or Library.Other;
 
-                if not Cfg.Multi then 
+                if not Cfg.Multi then
                     Items.Icon.Text = bool and "+" or "-"
                 end
 
-                -- Cfg.Tween(bool)
-                
                 Library.OpenElement = Cfg
             end
-            
+
             function Cfg.Set(value)
                 local Selected = {}
                 local IsTable = type(value) == "table"
 
-                for _,option in Cfg.OptionInstances do 
-                    if option.Text == value or (IsTable and table.find(value, option.Text)) then 
+                for _,option in Cfg.OptionInstances do
+                    if option.Text == value or (IsTable and table.find(value, option.Text)) then
                         table.insert(Selected, option.Text)
                         Cfg.MultiItems = Selected
                         option.TextColor3 = themes.preset.text_color
@@ -4500,49 +4426,49 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                 Items.InnerText.Text = if IsTable then table.concat(Selected, ", ") else Selected[1] or ""
                 Flags[Cfg.Flag] = if IsTable then Selected else Selected[1]
-                
-                Cfg.Callback(Flags[Cfg.Flag]) 
+
+                Cfg.Callback(Flags[Cfg.Flag])
             end
-            
-            function Cfg.RefreshOptions(options) 
-                for _,option in Cfg.OptionInstances do 
-                    option:Destroy() 
+
+            function Cfg.RefreshOptions(options)
+                for _,option in Cfg.OptionInstances do
+                    option:Destroy()
                 end
-                
-                Cfg.OptionInstances = {} 
+
+                Cfg.OptionInstances = {}
 
                 for _,option in options do
                     local Button = Cfg.RenderOption(option)
-                    
+
                     Button.MouseButton1Down:Connect(function()
-                        if Cfg.Multi then 
+                        if Cfg.Multi then
                             local Selected = table.find(Cfg.MultiItems, Button.Text)
-                            
-                            if Selected then 
+
+                            if Selected then
                                 table.remove(Cfg.MultiItems, Selected)
                             else
                                 table.insert(Cfg.MultiItems, Button.Text)
                             end
-                            
-                            Cfg.Set(Cfg.MultiItems) 				
-                        else 
+
+                            Cfg.Set(Cfg.MultiItems)
+                        else
                             Cfg.SetVisible(false)
                             Cfg.Open = false
-                            
+
                             Cfg.Set(Button.Text)
                         end
                     end)
                 end
             end
 
-            function Cfg.Tween(bool) 
-                if Cfg.Tweening == true then 
-                    return 
-                end 
+            function Cfg.Tween(bool)
+                if Cfg.Tweening == true then
+                    return
+                end
 
-                Cfg.Tweening = true 
+                Cfg.Tweening = true
 
-                if bool then 
+                if bool then
                     Items.DropdownElements.Visible = true
                     Items.DropdownElements.Parent = Library.Items
                 end
@@ -4554,8 +4480,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 for _,obj in Children do
                     local Index = Library:GetTransparency(obj)
 
-                    if not Index then 
-                        continue 
+                    if not Index then
+                        continue
                     end
 
                     if type(Index) == "table" then
@@ -4567,7 +4493,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     end
                 end
 
-                task.delay(0.09, function() 
+                task.delay(0.09, function()
                     Cfg.Tweening = false
                     Items.DropdownElements.Visible = bool
                     Items.DropdownElements.Parent = bool and Library.Items or Library.Other
@@ -4575,7 +4501,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             end
 
             Items.Outline.MouseButton1Click:Connect(function()
-                Cfg.Open = not Cfg.Open 
+                Cfg.Open = not Cfg.Open
 
                 Cfg.SetVisible(Cfg.Open)
             end)
@@ -4585,16 +4511,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     if (Items.DropdownElements.Visible) and not Library:Hovering({Items.DropdownElements, Items.Dropdown}, input.Position) then
                         Cfg.SetVisible(false)
                         Cfg.Open = false
-                    end 
-                end 
+                    end
+                end
             end)
 
-            Flags[Cfg.Flag] = {} 
+            Flags[Cfg.Flag] = {}
             ConfigFlags[Cfg.Flag] = Cfg.Set
-            
+
             Cfg.RefreshOptions(Cfg.Options)
             Cfg.Set(Cfg.Default)
-                
+
             return setmetatable(Cfg, Library)
         end
 
@@ -4602,11 +4528,10 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             local Cfg = {
                 Name = properties.Name or "Label",
 
-                -- Other
                 Items = {};
             }
 
-            local Items = Cfg.Items; do 
+            local Items = Cfg.Items; do
                 Items.Label = Library:Create( "TextButton" , {
                     LayoutOrder = 1;
                     FontFace = Library.Font;
@@ -4621,7 +4546,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 14;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Name = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     TextColor3 = themes.preset.text_color;
@@ -4635,12 +4560,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Items.Components = Library:Create( "Frame" , {
                     Parent = Items.Label;
                     Name = "\0";
@@ -4650,31 +4575,30 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIListLayout" , {
                     Parent = Items.Components;
                     SortOrder = Enum.SortOrder.LayoutOrder;
                     HorizontalAlignment = Enum.HorizontalAlignment.Right
-                });                
-            end 
+                });
+            end
 
             function Cfg.Set(Text)
                 Items.Name.Text = Text
-            end 
+            end
 
             return setmetatable(Cfg, Library)
         end
-        
-        function Library:Colorpicker(properties) 
+
+        function Library:Colorpicker(properties)
             local Cfg = {
-                Name = properties.Name or "Color", 
+                Name = properties.Name or "Color",
                 Flag = properties.Flag or properties.Name or "Colorpicker",
                 Callback = properties.Callback or function() end,
 
-                Color = properties.Color or color(1, 1, 1), -- Default to white color if not provided
+                Color = properties.Color or color(1, 1, 1),
                 Alpha = properties.Alpha or properties.Transparency or 0,
-                
-                -- Other
+
                 Open = false;
                 Mode = properties.Mode or "Animation";
                 Items = {};
@@ -4686,27 +4610,27 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Cfg.Items = Items
                 Cfg.Set = Picker.Set
             end;
-            
+
             Cfg.Set(Cfg.Color, Cfg.Alpha)
             ConfigFlags[Cfg.Flag] = Cfg.Set
 
             return setmetatable(Cfg, Library)
-        end 
+        end
 
-        function Library:Textbox(properties) 
+        function Library:Textbox(properties)
             local Cfg = {
                 Name = properties.Name or "TextBox",
                 PlaceHolder = properties.PlaceHolder or properties.PlaceHolderText or properties.Holder or properties.HolderText or "Type here...",
                 Default = properties.Default or "",
                 Flag = properties.Flag or properties.Name or "TextBox",
                 Callback = properties.Callback or function() end,
-                
+
                 Items = {};
             }
 
             Flags[Cfg.Flag] = Cfg.default
 
-            local Items = Cfg.Items; do 
+            local Items = Cfg.Items; do
                 Items.Textbox = Library:Create( "TextButton" , {
                     FontFace = Library.Font;
                     TextColor3 = rgb(0, 0, 0);
@@ -4720,7 +4644,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 14;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Items.Textbox;
                     Name = "\0";
@@ -4730,7 +4654,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                
+
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -4740,7 +4664,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.inline
                 });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                
+
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
                     Name = "\0";
@@ -4750,13 +4674,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Background;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Items.Input = Library:Create( "TextBox" , {
                     FontFace = Library.Font;
                     ClearTextOnFocus = false;
@@ -4779,12 +4703,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Input;
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
-                
+
                 Items.Name = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     TextColor3 = themes.preset.text_color;
@@ -4799,27 +4723,27 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
-                });                
-            end 
-            
-            function Cfg.Set(text) 
+                });
+            end
+
+            function Cfg.Set(text)
                 Flags[Cfg.Flag] = text
 
                 Items.Input.Text = text
 
                 Cfg.Callback(text)
-            end 
-            
-            Items.Input:GetPropertyChangedSignal("Text"):Connect(function()
-                Cfg.Set(Items.Input.Text) 
-            end) 
+            end
 
-            if Cfg.Default then 
-                Cfg.Set(Cfg.Default) 
+            Items.Input:GetPropertyChangedSignal("Text"):Connect(function()
+                Cfg.Set(Items.Input.Text)
+            end)
+
+            if Cfg.Default then
+                Cfg.Set(Cfg.Default)
             end
 
             ConfigFlags[Cfg.Flag] = Cfg.Set
@@ -4827,16 +4751,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             return setmetatable(Cfg, Library)
         end
 
-        function Library:Keybind(properties) 
+        function Library:Keybind(properties)
             local Cfg = {
                 Flag = properties.Flag or properties.Name;
                 Callback = properties.Callback or function() end;
-                Name = properties.Name or nil; 
+                Name = properties.Name or nil;
 
                 Key = properties.Key or nil;
                 Mode = properties.Mode or "Toggle";
-                Active = properties.Default or false; 
-                
+                Active = properties.Default or false;
+
                 Show = properties.ShowInList ~= false;
 
                 Open = false;
@@ -4847,12 +4771,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             Flags[Cfg.Flag] = {
                 mode = Cfg.Mode,
-                key = Cfg.Key, 
+                key = Cfg.Key,
                 active = Cfg.Active
             }
 
-            local Items = Cfg.Items; do 
-                -- Component
+            local Items = Cfg.Items; do
+
                     Items.KeybindOutline = Library:Create( "TextButton" , {
                         Parent = self.Items.Components;
                         AutoButtonColor = false;
@@ -4864,7 +4788,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.X;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.KeybindOutline, "inline", "BackgroundColor3")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.KeybindOutline;
                         Size = dim2(1, -2, 1, -2);
@@ -4875,7 +4799,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.X;
                         BackgroundColor3 = themes.preset.background
                     });	Library:Themify(Items.Inline, "background", "BackgroundColor3")
-                    
+
                     Items.Key = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
                         TextColor3 = themes.preset.text_color;
@@ -4889,26 +4813,24 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIStroke" , {
                         Parent = Items.Key;
                         LineJoinMode = Enum.LineJoinMode.Miter
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         Parent = Items.Key;
                         PaddingTop = dim(0, -2);
                         PaddingRight = dim(0, 2);
                         PaddingLeft = dim(0, 4)
                     });
-                    
+
                     Library:Create( "UIPadding" , {
                         PaddingRight = dim(0, 2);
                         Parent = Items.KeybindOutline
-                    });                  
-                -- 
-                
-                -- Mode Holder
+                    });
+
                     Items.ModeHolder = Library:Create( "Frame" , {
                         Parent = Library.Items;
                         Size = dim2(0, 150, 0, 44);
@@ -4918,13 +4840,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.XY;
                         BackgroundColor3 = themes.preset.inline
                     });	Library:Themify(Items.ModeHolder, "inline", "BackgroundColor3")
-                    
+
                     Items.UIStroke = Library:Create( "UIStroke" , {
                         Color = themes.preset.outline;
                         LineJoinMode = Enum.LineJoinMode.Miter;
                         Parent = Items.ModeHolder
                     });	Library:Themify(Items.UIStroke, "outline", "Color")
-                    
+
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.ModeHolder;
                         Name = "\0";
@@ -4934,13 +4856,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Inline;
                         Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                     }); Library:SaveGradient(gradient, "Selected");
-                    
+
                     Items.Elements = Library:Create( "Frame" , {
                         BorderColor3 = rgb(0, 0, 0);
                         Parent = Items.Inline;
@@ -4953,13 +4875,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         AutomaticSize = Enum.AutomaticSize.Y;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Library:Create( "UIListLayout" , {
                         Parent = Items.Elements;
                         Padding = dim(0, 4);
                         SortOrder = Enum.SortOrder.LayoutOrder
                     });
-                    
+
                     Items.Accent = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.ModeHolder;
@@ -4968,13 +4890,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.accent
                     });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
+
                     Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Accent;
                         Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
                     });
-                    
+
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.ModeHolder;
                         Name = "\0";
@@ -4984,7 +4906,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
+
                     Items.Fade = Library:Create( "Frame" , {
                         Parent = Items.ModeHolder;
                         Name = "\0";
@@ -4995,7 +4917,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     local gradient = Library:Create( "UIGradient" , {
                         Rotation = 90;
                         Parent = Items.Fade;
@@ -5003,12 +4925,11 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     }); Library:SaveGradient(gradient, "Selected");
 
                     Items.Dropdown = setmetatable(Cfg, Library):Dropdown({Name = "Mode", Options = {"Hold", "Toggle", "Always"}, Flag = Cfg.Flag .. "OPTION_SETTINGS", Callback = function(options)
-                        if Cfg.Set then 
+                        if Cfg.Set then
                             Cfg.Set(options)
                         end
                     end})
-                --
-                
+
                 if Cfg.Show then
                     Items.Keybinds = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
@@ -5025,16 +4946,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
-                    
+
                     Items.KeybindsStroke = Library:Create( "UIStroke" , {
                         Parent = Items.Keybinds;
                         LineJoinMode = Enum.LineJoinMode.Miter
-                    });                    
-                end 
-            end 
+                    });
+                end
+            end
 
-            function Cfg.SetMode(mode) 
-                Cfg.Mode = mode 
+            function Cfg.SetMode(mode)
+                Cfg.Mode = mode
 
                 if mode == "Always" then
                     Cfg.Set(true)
@@ -5046,23 +4967,23 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             end
 
             function Cfg.Set(input)
-                if type(input) == "boolean" then 
+                if type(input) == "boolean" then
                     Cfg.Active = input
 
-                    if Cfg.Mode == "Always" then 
+                    if Cfg.Mode == "Always" then
                         Cfg.Active = true
                     end
-                elseif tostring(input):find("Enum") then 
+                elseif tostring(input):find("Enum") then
                     input = input.Name == "Escape" and "NONE" or input
-                    
-                    Cfg.Key = input or "NONE"	
-                elseif table.find({"Toggle", "Hold", "Always"}, input) then 
-                    if input == "Always" then 
-                        Cfg.Active = true 
-                    end 
+
+                    Cfg.Key = input or "NONE"
+                elseif table.find({"Toggle", "Hold", "Always"}, input) then
+                    if input == "Always" then
+                        Cfg.Active = true
+                    end
 
                     Cfg.Mode = input
-                    Cfg.SetMode(Cfg.Mode) 
+                    Cfg.SetMode(Cfg.Mode)
                 elseif type(input) == "table" then
                     local key    = input.key or input.Key
                     local mode   = input.mode or input.Mode
@@ -5087,8 +5008,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         Cfg.Active = active
                     end
 
-                    Cfg.SetMode(Cfg.Mode) 
-                end 
+                    Cfg.SetMode(Cfg.Mode)
+                end
 
                 Cfg.Callback(Cfg.Active)
 
@@ -5106,11 +5027,11 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                     Items.Keybinds.Visible = Cfg.Active
                     Items.Keybinds.Text = string.format("[%s]: %s", __text, Cfg.Name or Cfg.Flag or "Key")
-                end 
+                end
 
                 Flags[Cfg.Flag] = {
                     mode = Cfg.Mode,
-                    key = Cfg.Key, 
+                    key = Cfg.Key,
                     active = Cfg.Active
                 }
             end
@@ -5119,91 +5040,90 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Items.Fade.BackgroundTransparency = 0
                 Library:Tween(Items.Fade, {BackgroundTransparency = 1})
 
-                Items.ModeHolder.Visible = bool 
+                Items.ModeHolder.Visible = bool
                 Items.ModeHolder.Position = dim2(0, Items.KeybindOutline.AbsolutePosition.X + 2, 0, Items.KeybindOutline.AbsolutePosition.Y + 74)
             end
 
             Items.KeybindOutline.MouseButton1Down:Connect(function()
-                if IsMobile then -- no physical key to bind: tap opens the mode menu
+                if IsMobile then
                     Cfg.Open = not Cfg.Open
                     Cfg.SetVisible(Cfg.Open)
                     return
                 end
-                
-                task.wait()
-                Items.Key.Text = "..."	
 
-                Cfg.Binding = Library:Connection(InputService.InputBegan, function(keycode, game_event)  
-                    if keycode.UserInputType == Enum.UserInputType.Touch then return end -- a touch is not a bindable key
+                task.wait()
+                Items.Key.Text = "..."
+
+                Cfg.Binding = Library:Connection(InputService.InputBegan, function(keycode, game_event)
+                    if keycode.UserInputType == Enum.UserInputType.Touch then return end
                     Cfg.Set(keycode.KeyCode ~= Enum.KeyCode.Unknown and keycode.KeyCode or keycode.UserInputType)
-                    
-                    Cfg.Binding:Disconnect() 
+
+                    Cfg.Binding:Disconnect()
                     Cfg.Binding = nil
                 end)
             end)
 
             Items.KeybindOutline.MouseButton2Down:Connect(function()
-                Cfg.Open = not Cfg.Open 
+                Cfg.Open = not Cfg.Open
 
                 Cfg.SetVisible(Cfg.Open)
             end)
 
-            Library:Connection(InputService.InputBegan, function(input, game_event) 
+            Library:Connection(InputService.InputBegan, function(input, game_event)
                 if IsPress(input) then
-                    if (Items.Dropdown.Items.DropdownElements.Visible and Items.ModeHolder.Visible) and not Library:Hovering({Items.Dropdown.Items.DropdownElements, Items.ModeHolder}, input.Position) then 
+                    if (Items.Dropdown.Items.DropdownElements.Visible and Items.ModeHolder.Visible) and not Library:Hovering({Items.Dropdown.Items.DropdownElements, Items.ModeHolder}, input.Position) then
                         Items.Dropdown.SetVisible(false)
                         Items.Dropdown.Visible = false
 
                         Cfg.SetVisible(false)
                         Cfg.Open = false;
-                    end 
-                end 
-                
+                    end
+                end
+
                 if not game_event then
                     local selected_key = input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode or input.UserInputType
 
-                    if selected_key == Cfg.Key then 
-                        if Cfg.Mode == "Toggle" then 
+                    if selected_key == Cfg.Key then
+                        if Cfg.Mode == "Toggle" then
                             Cfg.Active = not Cfg.Active
                             Cfg.Set(Cfg.Active)
-                        elseif Cfg.Mode == "Hold" then 
+                        elseif Cfg.Mode == "Hold" then
                             Cfg.Set(true)
                         end
                     end
                 end
-            end)    
+            end)
 
-            Library:Connection(InputService.InputEnded, function(input, game_event) 
-                if game_event then 
-                    return 
-                end 
+            Library:Connection(InputService.InputEnded, function(input, game_event)
+                if game_event then
+                    return
+                end
 
                 local selected_key = input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode or input.UserInputType
-    
+
                 if selected_key == Cfg.Key then
-                    if Cfg.Mode == "Hold" then 
+                    if Cfg.Mode == "Hold" then
                         Cfg.Set(false)
                     end
                 end
             end)
-            
-            Cfg.Set({Mode = Cfg.Mode, Active = Cfg.Active, Key = Cfg.Key})           
+
+            Cfg.Set({Mode = Cfg.Mode, Active = Cfg.Active, Key = Cfg.Key})
             ConfigFlags[Cfg.Flag] = Cfg.Set
             Items.Dropdown.Set(Cfg.Mode)
 
             return setmetatable(Cfg, Library)
         end
-        
-        function Library:Button(properties) 
+
+        function Library:Button(properties)
             local Cfg = {
                 Name = properties.Name or "TextBox",
                 Callback = properties.Callback or function() end,
-                 
-                -- Other
+
                 Items = {};
             }
-            
-            local Items = Cfg.Items; do 
+
+            local Items = Cfg.Items; do
                 Items.Button = Library:Create( "TextButton" , {
                     FontFace = Library.Font;
                     TextColor3 = rgb(0, 0, 0);
@@ -5218,7 +5138,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 14;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Items.Outline = Library:Create( "Frame" , {
                     Name = "\0";
                     Parent = Items.Button;
@@ -5227,7 +5147,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                
+
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -5237,7 +5157,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.inline
                 });	Library:Themify(Items.Inline, "inline", "BackgroundColor3")
-                
+
                 Items.Background = Library:Create( "Frame" , {
                     Parent = Items.Inline;
                     Name = "\0";
@@ -5247,13 +5167,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     BorderSizePixel = 0;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 local gradient = Library:Create( "UIGradient" , {
                     Rotation = 90;
                     Parent = Items.Background;
                     Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 }); Library:SaveGradient(gradient, "Selected");
-                
+
                 Items.Name = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     TextColor3 = themes.preset.text_color;
@@ -5269,26 +5189,26 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIStroke" , {
                     Parent = Items.Name;
                     LineJoinMode = Enum.LineJoinMode.Miter
-                });                                  
-            end 
+                });
+            end
 
             Items.Button.MouseButton1Click:Connect(function()
                 Items.Name.TextColor3 = rgb(255, 255, 255)
                 Library:Tween(Items.Name, {TextColor3 = themes.preset.text_color})
-                
+
                 Cfg.Callback()
             end)
-            
+
             return setmetatable(Cfg, Library)
         end
 
-        function Library:Configs(window) 
+        function Library:Configs(window)
             local Text;
-            local ConfigText; 
+            local ConfigText;
 
             local Tab = window:Tab({Name = "Settings"})
 
@@ -5313,7 +5233,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 return Library.Directory .. "/configs/" .. Name .. ".cfg"
             end
 
-            Section:Button({Name = "Save", Callback = function() 
+            Section:Button({Name = "Save", Callback = function()
                 local Path = ConfigPath()
 
                 if not Path then
@@ -5323,10 +5243,10 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                 writefile(Path, Library:GetConfig())
                 Library:UpdateConfigList()
-                Notifications:Create({Name = "Saved Config (" .. Path .. ")"}) 
+                Notifications:Create({Name = "Saved Config (" .. Path .. ")"})
             end})
 
-            Section:Button({Name = "Load", Callback = function() 
+            Section:Button({Name = "Load", Callback = function()
                 local Path = ConfigPath()
 
                 if not Path then
@@ -5340,14 +5260,14 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 end
 
                 if Library:LoadConfig(readfile(Path)) then
-                    Library:UpdateConfigList() 
-                    Notifications:Create({Name = "Loaded Config (" .. Path .. ")"}) 
+                    Library:UpdateConfigList()
+                    Notifications:Create({Name = "Loaded Config (" .. Path .. ")"})
                 else
-                    Notifications:Create({Name = "Config is corrupt (" .. Path .. ")"}) 
+                    Notifications:Create({Name = "Config is corrupt (" .. Path .. ")"})
                 end
             end})
 
-            Section:Button({Name = "Delete", Callback = function() 
+            Section:Button({Name = "Delete", Callback = function()
                 local Path = ConfigPath()
 
                 if not Path then
@@ -5362,16 +5282,16 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                 delfile(Path)
                 Library:UpdateConfigList()
-                Notifications:Create({Name = "Deleted Config (" .. Path .. ")"}) 
+                Notifications:Create({Name = "Deleted Config (" .. Path .. ")"})
             end})
 
             window.Tweening = true
-            Section:Label({Name = "Menu Bind"}):Keybind({Name = "Menu Bind", ShowInList = false, Callback = function(bool) 
+            Section:Label({Name = "Menu Bind"}):Keybind({Name = "Menu Bind", ShowInList = false, Callback = function(bool)
                 if window.Tweening then
-                    return 
-                end 
+                    return
+                end
 
-                window.ToggleMenu(bool) 
+                window.ToggleMenu(bool)
             end, Default = true})
 
             delay(2, function() window.Tweening = false end)
@@ -5380,7 +5300,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             Section:Toggle({Name = "Watermark", Flag = "Watermark", Callback = window.ToggleWatermark})
             Section:Toggle({Name = "Keybind List", Flag = "KeybindList", Callback = window.ToggleKeybindList})
             Section:Toggle({Name = "Toggle Status", Flag = "Status", Callback = window.ToggleStatus})
-            if not IsMobile then -- on a phone the button is always shown, hiding it would lock you out
+            if not IsMobile then
                 Section:Toggle({Name = "Menu Button", Flag = "MenuButton", Callback = window.ToggleMenuButton})
             end
             Section:Toggle({Name = "Menu Fade", Flag = "MenuFade", Callback = function(bool) Library.FadeMenu = bool end})
@@ -5393,64 +5313,59 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Library.TweeningSpeed = int
             end})
 
-            Section:Label({Name = "Inline"}):Colorpicker({Flag = "Inline", Callback = function(color, alpha) 
-                Library:RefreshTheme("inline", color) 
+            Section:Label({Name = "Inline"}):Colorpicker({Flag = "Inline", Callback = function(color, alpha)
+                Library:RefreshTheme("inline", color)
 
-                for _,seq in themes.gradients.Selected do 
+                for _,seq in themes.gradients.Selected do
                     seq.Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
-                end 
+                end
             end, Color = themes.preset.inline})
 
-            Section:Label({Name = "Gradient"}):Colorpicker({Flag = "Gradient", Callback = function(color, alpha) 
+            Section:Label({Name = "Gradient"}):Colorpicker({Flag = "Gradient", Callback = function(color, alpha)
                 Library:RefreshTheme("gradient", color)
 
-                for _,seq in themes.gradients.Selected do 
+                for _,seq in themes.gradients.Selected do
                     seq.Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
                 end
 
-                for _,seq in themes.gradients.Deselected do 
+                for _,seq in themes.gradients.Deselected do
                     seq.Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                 end
             end, Color = themes.preset.gradient})
-            
-            Section:Label({Name = "Outline"}):Colorpicker({Flag = "Outline", Callback = function(color, alpha) 
-                Library:RefreshTheme("outline", color) 
-            end, Color = themes.preset.outline})
-            
-            Section:Label({Name = "Accent"}):Colorpicker({Flag = "Accent", Callback = function(color, alpha) 
-                Library:RefreshTheme("accent", color) 
-            end, Color = themes.preset.accent})
-            
-            Section:Label({Name = "Background"}):Colorpicker({Flag = "Background", Callback = function(color, alpha) 
-                Library:RefreshTheme("background", color) 
 
-                for _,seq in themes.gradients.Deselected do 
+            Section:Label({Name = "Outline"}):Colorpicker({Flag = "Outline", Callback = function(color, alpha)
+                Library:RefreshTheme("outline", color)
+            end, Color = themes.preset.outline})
+
+            Section:Label({Name = "Accent"}):Colorpicker({Flag = "Accent", Callback = function(color, alpha)
+                Library:RefreshTheme("accent", color)
+            end, Color = themes.preset.accent})
+
+            Section:Label({Name = "Background"}):Colorpicker({Flag = "Background", Callback = function(color, alpha)
+                Library:RefreshTheme("background", color)
+
+                for _,seq in themes.gradients.Deselected do
                     seq.Color = rgbseq{rgbkey(0, themes.preset.gradient), rgbkey(1, themes.preset.background)}
                 end
             end, Color = themes.preset.background})
-            
-            Section:Label({Name = "Text Color"}):Colorpicker({Flag = "Text Color", Callback = function(color, alpha) 
-                Library:RefreshTheme("text_color", color) 
+
+            Section:Label({Name = "Text Color"}):Colorpicker({Flag = "Text Color", Callback = function(color, alpha)
+                Library:RefreshTheme("text_color", color)
             end, Color = themes.preset.text_color})
-            
-            Section:Label({Name = "Text Outline"}):Colorpicker({Flag = "Text Outline", Callback = function(color, alpha) 
-                Library:RefreshTheme("text_outline", color) 
+
+            Section:Label({Name = "Text Outline"}):Colorpicker({Flag = "Text Outline", Callback = function(color, alpha)
+                Library:RefreshTheme("text_outline", color)
             end, Color = themes.preset.text_outline})
-            
-            Section:Label({Name = "Tab Background"}):Colorpicker({Flag = "Tab Background", Callback = function(color, alpha) 
-                Library:RefreshTheme("tab_background", color) 
+
+            Section:Label({Name = "Tab Background"}):Colorpicker({Flag = "Tab Background", Callback = function(color, alpha)
+                Library:RefreshTheme("tab_background", color)
             end, Color = themes.preset.tab_background})
-            
-            
 
         end
-    --
 
-    -- Notification Library
-        -- IGNORE: , TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-        function Notifications:RefreshNotifications() 
+        function Notifications:RefreshNotifications()
             local offset = 50
-            
+
             for i, v in Notifications.Notifs do
                 local Position = vec2(20, offset)
                 Library:Tween(v, {Position = dim_offset(Position.X, Position.Y)})
@@ -5459,39 +5374,39 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
             return offset
         end
-        
+
         function Notifications:FadeNotifs(path, is_fading)
-            local fading = is_fading and 1 or 0 
-            
+            local fading = is_fading and 1 or 0
+
             Library:Tween(path, {BackgroundTransparency = fading})
 
-            for _, instance in path:GetDescendants() do 
-                if not instance:IsA("GuiObject") then 
+            for _, instance in path:GetDescendants() do
+                if not instance:IsA("GuiObject") then
                     if instance:IsA("UIStroke") then
                         Library:Tween(instance, {Transparency = fading})
                     end
-        
+
                     continue
-                end 
-        
+                end
+
                 if instance:IsA("TextLabel") then
                     Library:Tween(instance, {TextTransparency = fading})
                 elseif instance:IsA("Frame") then
                     Library:Tween(instance, {BackgroundTransparency = instance.Transparency and 0.6 and is_fading and 1 or 0.6})
                 end
             end
-        end 
-        
+        end
+
         function Notifications:Create(properties)
             local Cfg = {
                 Name = properties.Name or "This is a title!";
                 Lifetime = properties.LifeTime or 3;
-                
+
                 Items = {};
                 outline;
             }
 
-            local Items = Cfg.Items; do 
+            local Items = Cfg.Items; do
                 Items.Outline = Library:Create( "Frame" , {
                     Parent = Library.Items;
                     Size = dim2(0, 0, 0, 18);
@@ -5503,7 +5418,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     AutomaticSize = Enum.AutomaticSize.XY;
                     BackgroundColor3 = rgb(52, 52, 52)
                 });
-                
+
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -5513,7 +5428,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     AutomaticSize = Enum.AutomaticSize.XY;
                     BackgroundColor3 = rgb(5, 5, 5)
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingTop = dim(0, 7);
                     PaddingBottom = dim(0, 6);
@@ -5521,7 +5436,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     PaddingRight = dim(0, 8);
                     PaddingLeft = dim(0, 4)
                 });
-                
+
                 Items.Text = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
                     Parent = Items.Inline;
@@ -5539,13 +5454,13 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
-                
+
                 Library:Create( "UIPadding" , {
                     PaddingBottom = dim(0, 1);
                     PaddingRight = dim(0, 1);
                     Parent = Items.Outline
                 });
-                
+
                 Items.AccentLine = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -5556,7 +5471,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     ZIndex = 100;
                     BackgroundColor3 = themes.preset.accent
                 });	Library:Themify(Items.AccentLine, "accent", "BackgroundColor3")
-                
+
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -5566,14 +5481,12 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                     Size = dim2(0, 1, 1, -1);
                     BorderSizePixel = 0;
                     BackgroundColor3 = themes.preset.accent
-                });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")                    
-            end 
-            
+                });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
+            end
+
             local index = #Notifications.Notifs + 1
             Notifications.Notifs[index] = Items.Outline
 
-            -- Notifications:FadeNotifs(Items.Outline, false)
-            
             local offset = Notifications:RefreshNotifications()
 
             Items.Outline.Position = dim_offset(20, offset)
@@ -5586,10 +5499,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Notifications:FadeNotifs(Items.Outline, true)
                 Library:Tween(Items.Outline, {AnchorPoint = vec2(1, 0)})
                 task.wait(1)
-                Items.Outline:Destroy() 
+                Items.Outline:Destroy()
             end)
         end
-    --
--- 
 
 return Library, Notifications, themes
