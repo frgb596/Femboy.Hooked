@@ -1563,6 +1563,65 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             local ViewCamera = Library:Create("Camera", {Parent = Items.View; FieldOfView = 30})
             Items.View.CurrentCamera = ViewCamera
 
+            Items.ViewControls = Library:Create("Frame", {
+                Parent = Items.View;
+                Name = "\0";
+                AnchorPoint = vec2(0, 1);
+                Position = dim2(0, 0, 1, 0);
+                Size = dim2(1, 0, 0, 16);
+                BackgroundColor3 = rgb(0, 0, 0);
+                BackgroundTransparency = 0.35;
+                BorderSizePixel = 0;
+                ZIndex = 5;
+            })
+
+            Library:Create("UIListLayout", {
+                Parent = Items.ViewControls;
+                FillDirection = Enum.FillDirection.Horizontal;
+                HorizontalFlex = Enum.UIFlexAlignment.Fill;
+                SortOrder = Enum.SortOrder.LayoutOrder;
+            })
+
+            local function MakeViewButton(label)
+                local b = Library:Create("TextButton", {
+                    Parent = Items.ViewControls;
+                    Name = "\0";
+                    FontFace = Library.Font;
+                    Text = label;
+                    TextSize = 10;
+                    ZIndex = 6;
+                    TextColor3 = themes.preset.text_color;
+                    BackgroundTransparency = 1;
+                    Size = dim2(0, 0, 1, 0);
+                }); Library:Themify(b, "text_color", "TextColor3")
+                return b
+            end
+
+            Panel.Mode = "Rotate"
+            Panel.Angle = 0
+
+            local FrontBtn = MakeViewButton("Front")
+            local SideBtn  = MakeViewButton("Side")
+            local BackBtn  = MakeViewButton("Back")
+
+            FrontBtn.MouseButton1Click:Connect(function()
+                Panel.Mode = (Panel.Mode == "Front") and "Rotate" or "Front"
+            end)
+            BackBtn.MouseButton1Click:Connect(function()
+                Panel.Mode = (Panel.Mode == "Back") and "Rotate" or "Back"
+            end)
+            SideBtn.MouseButton1Click:Connect(function()
+                if Panel.Mode == "Right" then Panel.Mode = "Left"
+                elseif Panel.Mode == "Left" then Panel.Mode = "Rotate"
+                else Panel.Mode = "Right" end
+            end)
+
+            local function RotateY(vec, deg)
+                local rad = math.rad(deg)
+                local c, s = math.cos(rad), math.sin(rad)
+                return Vector3.new(vec.X * c + vec.Z * s, vec.Y, -vec.X * s + vec.Z * c)
+            end
+
             local Bar = Library:Create("Frame", {
                 Parent = Items.Panel;
                 Name = "\0";
@@ -1689,10 +1748,38 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 local Forward = Root and Root.CFrame.LookVector or Center.LookVector
                 local Height = (Size and Size.Y and Size.Y > 0) and Size.Y or 5
                 local Distance = (Height / 2) / math.tan(math.rad(ViewCamera.FieldOfView / 2)) * 1.15
+
+                Panel.CurrentForward = Forward
+                Panel.CurrentCenter = Center.Position
+                Panel.CurrentDistance = Distance
                 ViewCamera.CFrame = CFrame.lookAt(Center.Position + Forward * Distance, Center.Position)
 
                 Source, Clone = Character, Result
             end
+
+            local function UpdateCamera(dt)
+                local Center = Panel.CurrentCenter
+                if not (Clone and Center) then return end
+                local Forward = Panel.CurrentForward
+                local Distance = Panel.CurrentDistance
+
+                local angle
+                if Panel.Mode == "Front" then angle = 0
+                elseif Panel.Mode == "Back" then angle = 180
+                elseif Panel.Mode == "Right" then angle = 90
+                elseif Panel.Mode == "Left" then angle = -90
+                else
+                    Panel.Angle = (Panel.Angle + dt * 45) % 360
+                    angle = Panel.Angle
+                end
+
+                local Dir = RotateY(Forward, angle)
+                if Dir.Magnitude > 1e-4 then
+                    ViewCamera.CFrame = CFrame.lookAt(Center + Dir.Unit * Distance, Center)
+                end
+            end
+
+            Library:Connection(RunService.RenderStepped, UpdateCamera)
 
             local function Update()
                 local Player = Panel.Player
