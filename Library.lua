@@ -506,7 +506,8 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
             local h, s, v = Cfg.Color:ToHSV()
             local a = Cfg.Alpha
 
-            Flags[Cfg.Flag] = {Color = Cfg.Color, Transparency = Cfg.Alpha}
+            local FlagEntry = {Color = Cfg.Color, Transparency = Cfg.Alpha}
+            Flags[Cfg.Flag] = FlagEntry
 
             local Items = Cfg.Items; do
 
@@ -955,28 +956,34 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                         });
 
                         local FlashSecond, FlashClock = false, 0
+                        local TypeKey = Cfg.Flag .. "_ANIMATION_TYPE"
+                        local RateKey = Cfg.Flag .. "_ANIMATION_SPEED"
+                        local PrimaryKey = Cfg.Flag .. "_PRIMARY_COLOR"
+                        local SecondaryKey = Cfg.Flag .. "_SECONDARY_COLOR"
+
                         Library:Connection(RunService.Heartbeat, function()
-                            local Type = Flags[Cfg.Flag .. "_ANIMATION_TYPE"]
-                            local Rate = Flags[Cfg.Flag .. "_ANIMATION_SPEED"]
+                            local Type = Flags[TypeKey]
+                            local Rate = Flags[RateKey]
 
                             if type(Rate) ~= "number" or Type == nil or Type == "None" then
                                 return
                             end
 
-                            local Primary, Secondary = Flags[Cfg.Flag .. "_PRIMARY_COLOR"], Flags[Cfg.Flag .. "_SECONDARY_COLOR"]
+                            local Visible = Items.Colorpicker.Visible
+                            local Primary, Secondary = Flags[PrimaryKey], Flags[SecondaryKey]
                             local Speed = math.abs(math.sin(tick() * (Rate / 25)))
 
                             if Type == "Rainbow" then
-                                Cfg.Set(hsv(Speed, s, v), a)
+                                Cfg.Set(hsv(Speed, s, v), a, not Visible)
                             elseif Type == "Fading" and Primary and Secondary then
-                                Cfg.Set(Primary.Color:Lerp(Secondary.Color, Speed), Library:Lerp(Primary.Transparency, Secondary.Transparency, Speed))
+                                Cfg.Set(Primary.Color:Lerp(Secondary.Color, Speed), Library:Lerp(Primary.Transparency, Secondary.Transparency, Speed), not Visible)
                             elseif Type == "Flashing" and Primary and Secondary then
                                 if os.clock() - FlashClock >= (100 - Rate) / 25 then
                                     FlashClock = os.clock()
                                     FlashSecond = not FlashSecond
 
                                     local Picked = FlashSecond and Secondary or Primary
-                                    Cfg.Set(Picked.Color, Picked.Transparency)
+                                    Cfg.Set(Picked.Color, Picked.Transparency, not Visible)
                                 end
                             end
                         end)
@@ -1225,7 +1232,7 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Items.Colorpicker.Position = dim2(0, Items.ColorpickerObject.AbsolutePosition.X + 2, 0, Items.ColorpickerObject.AbsolutePosition.Y + 74)
             end
 
-            function Cfg.Set(color, alpha)
+            function Cfg.Set(color, alpha, skipUI)
                 if type(color) == "boolean" then
                     return
                 end
@@ -1240,24 +1247,23 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
 
                 local Color = hsv(h, s, v)
 
-                Items.SatValPicker.Position = dim2(s, 0, 1 - v, 0)
-                Items.AlphaPicker.Position = dim2(0, -1, a, -1)
-                Items.HuePicker.Position = dim2(0, -1, h, -1)
+                FlagEntry.Color = Color
+                FlagEntry.Transparency = a
 
-                Items.Inner.BackgroundColor3 = hsv(h,s,v)
-                Items.InlineColorPicker.BackgroundColor3 = hsv(h,s,v)
-                Items.Color.BackgroundColor3 = hsv(h, 1, 1)
+                if not skipUI or Items.Colorpicker.Visible then
+                    Items.SatValPicker.Position = dim2(s, 0, 1 - v, 0)
+                    Items.AlphaPicker.Position = dim2(0, -1, a, -1)
+                    Items.HuePicker.Position = dim2(0, -1, h, -1)
 
-                Flags[Cfg.Flag] = {
-                    Color = Color;
-                    Transparency = a
-                }
+                    Items.Inner.BackgroundColor3 = Color
+                    Items.InlineColorPicker.BackgroundColor3 = Color
+                    Items.Color.BackgroundColor3 = hsv(h, 1, 1)
 
-                local Color = Items.InlineColorPicker.BackgroundColor3
-                Items.RGBInput.Text = string.format("%s, %s, %s, ", Library:Round(Color.R * 255), Library:Round(Color.G * 255), Library:Round(Color.B * 255))
-                Items.RGBInput.Text ..= Library:Round(1 - a, 0.01)
+                    Items.RGBInput.Text = string.format("%s, %s, %s, ", Library:Round(Color.R * 255), Library:Round(Color.G * 255), Library:Round(Color.B * 255))
+                    Items.RGBInput.Text ..= Library:Round(1 - a, 0.01)
 
-                Items.InputAlpha.Text = Library:ConvertHex(Color, 1 - a)
+                    Items.InputAlpha.Text = Library:ConvertHex(Color, 1 - a)
+                end
 
                 Cfg.Callback(Color, a)
             end
@@ -1581,29 +1587,108 @@ local InputService, HttpService, GuiService, RunService, Stats, CoreGui, TweenSe
                 Source, Clone = nil, nil
             end
 
+            local function CountVisibleParts(Model)
+                local n = 0
+                for _, obj in Model:GetDescendants() do
+                    if obj:IsA("BasePart") then
+                        n += 1
+                    end
+                end
+                return n
+            end
+
+            local function RebuildManually(Character)
+                local Rig = Instance.new("Model")
+                local any = false
+
+                for _, obj in Character:GetDescendants() do
+                    if obj:IsA("BasePart") then
+                        local ok = pcall(function()
+                            local p = Instance.new("Part")
+                            p.Size = obj.Size
+                            p.CFrame = obj.CFrame
+                            p.Color = obj.Color
+                            p.Material = obj.Material
+                            p.Transparency = obj.Transparency
+                            p.Shape = (obj:IsA("Part") and obj.Shape) or Enum.PartType.Block
+                            p.Anchored = true
+                            p.CanCollide = false
+                            p.CanQuery = false
+                            p.CanTouch = false
+                            p.CastShadow = false
+                            p.Name = obj.Name
+                            p.Parent = Rig
+                            any = true
+                        end)
+                    end
+                end
+
+                if not any then
+                    Rig:Destroy()
+                    return nil
+                end
+
+                Rig.Parent = World
+                return Rig
+            end
+
             local function Build(Character)
                 Clear()
                 if not (Character and Character:FindFirstChild("HumanoidRootPart")) then return end
 
-                local Old = Character.Archivable
+                -- Force Archivable on every descendant, not just the model: Clone() silently drops any
+                -- part whose OWN Archivable is false, which is how some games block preview/dump tools.
+                local RestoreList = {}
+                for _, obj in Character:GetDescendants() do
+                    if obj.Archivable == false then
+                        RestoreList[#RestoreList + 1] = obj
+                        pcall(function() obj.Archivable = true end)
+                    end
+                end
+                local OldRoot = Character.Archivable
                 Character.Archivable = true
-                local Success, Result = pcall(Character.Clone, Character)
-                Character.Archivable = Old
-                if not (Success and Result) then return end
 
-                for _, obj in Result:GetDescendants() do
-                    if obj:IsA("LuaSourceContainer") then
-                        obj:Destroy()
-                    elseif obj:IsA("BasePart") then
-                        obj.Anchored = true
+                local Success, Result = pcall(Character.Clone, Character)
+
+                Character.Archivable = OldRoot
+                for _, obj in RestoreList do
+                    pcall(function() obj.Archivable = false end)
+                end
+
+                if Success and Result then
+                    for _, obj in Result:GetDescendants() do
+                        if obj:IsA("LuaSourceContainer") then
+                            obj:Destroy()
+                        elseif obj:IsA("BasePart") then
+                            obj.Anchored = true
+                        end
+                    end
+
+                    if CountVisibleParts(Result) == 0 then
+                        Result:Destroy()
+                        Result = nil
                     end
                 end
 
+                if not Result then
+                    -- Clone came back empty (or failed outright): fall back to freshly-created parts that
+                    -- mirror size/CFrame/color. These are new instances, not clones, so Archivable can't
+                    -- block them.
+                    Result = RebuildManually(Character)
+                    if not Result then return end
+                end
+
                 Result.Parent = World
-                local Center, Size = Result:GetBoundingBox()
+                local okBB, Center, Size = pcall(Result.GetBoundingBox, Result)
+                if not okBB or not Center then
+                    Result:Destroy()
+                    return
+                end
+
                 local Root = Result:FindFirstChild("HumanoidRootPart")
                 local Forward = Root and Root.CFrame.LookVector or Center.LookVector
-                local Distance = (Size.Y / 2) / math.tan(math.rad(ViewCamera.FieldOfView / 2)) * 1.15
+                local Height = (Size and Size.Y and Size.Y > 0) and Size.Y or 5
+                local Distance = (Height / 2) / math.tan(math.rad(ViewCamera.FieldOfView / 2)) * 1.15
                 ViewCamera.CFrame = CFrame.lookAt(Center.Position + Forward * Distance, Center.Position)
 
                 Source, Clone = Character, Result
